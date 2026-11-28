@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -76,6 +77,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 MAX_UPLOAD_MB = 8
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config.update(
     SECRET_KEY=_carregar_secret_key(),
     MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,
@@ -83,6 +85,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=_env_bool("SESSION_COOKIE_SECURE", False),
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+    SEND_FILE_MAX_AGE_DEFAULT=86400,
     JSON_AS_ASCII=False,
 )
 
@@ -281,12 +284,12 @@ def normalizar_link_loja(valor):
             link = "https://" + link
         else:
             raise ErroValidacao("O link da loja deve começar com https:// (copie o endereço completo da página do produto).")
-    link = _desembrulhar_google(link, ("url", "q"))
+    link = _desembrulhar_google(link, ("adurl", "url", "q"))
     partes = urlparse(link)
     if partes.scheme.lower() not in ("http", "https") or not partes.netloc or "." not in partes.netloc:
         raise ErroValidacao("Link da loja inválido. Copie o endereço completo da página do produto.")
-    if _host_google(partes.netloc) and partes.path.startswith(("/search", "/imgres")):
-        raise ErroValidacao("Esse é um link de pesquisa do Google. Abra a página do produto na loja e copie o endereço dela.")
+    if _host_google(partes.netloc) and partes.path.startswith(("/search", "/imgres", "/aclk", "/url")):
+        raise ErroValidacao("Esse é um link de pesquisa/anúncio do Google. Abra a página do produto na loja e copie o endereço dela.")
     if len(link) > 2000:
         raise ErroValidacao("O link da loja é longo demais (máx. 2000 caracteres).")
     return link
@@ -392,6 +395,8 @@ def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
 
 
@@ -481,24 +486,31 @@ JANELA_TENTATIVAS_SEG = 5 * 60
 _tentativas_login = defaultdict(deque)
 
 
-def _chave_tentativa(escopo):
-    return f"{escopo}:{request.remote_addr or '-'}"
+def _chave_tentativa(escopo, identificador=""):
+    ip = (
+        request.headers.get("CF-Connecting-IP")
+        or (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        or request.remote_addr
+        or "-"
+    )
+    sufixo = f":{identificador.lower()}" if identificador else ""
+    return f"{escopo}:{ip}{sufixo}"
 
 
-def login_bloqueado(escopo):
-    fila = _tentativas_login[_chave_tentativa(escopo)]
+def login_bloqueado(escopo, identificador=""):
+    fila = _tentativas_login[_chave_tentativa(escopo, identificador)]
     agora = time.time()
     while fila and agora - fila[0] > JANELA_TENTATIVAS_SEG:
         fila.popleft()
     return len(fila) >= LIMITE_TENTATIVAS
 
 
-def registrar_falha_login(escopo):
-    _tentativas_login[_chave_tentativa(escopo)].append(time.time())
+def registrar_falha_login(escopo, identificador=""):
+    _tentativas_login[_chave_tentativa(escopo, identificador)].append(time.time())
 
 
-def limpar_falhas_login(escopo):
-    _tentativas_login.pop(_chave_tentativa(escopo), None)
+def limpar_falhas_login(escopo, identificador=""):
+    _tentativas_login.pop(_chave_tentativa(escopo, identificador), None)
 
 
 # =========================================================
@@ -554,6 +566,13 @@ def padrinho_required(f):
 
 def erro_json(mensagem, status=400):
     return jsonify({"erro": mensagem}), status
+
+
+@app.errorhandler(404)
+def pagina_nao_encontrada(_e):
+    if request.path.startswith("/api/"):
+        return erro_json("Rota não encontrada.", 404)
+    return redirect(url_for("index"))
 
 
 @app.errorhandler(RequestEntityTooLarge)
@@ -931,7 +950,7 @@ def padrinhos_login():
         usuario = usuario_digitado.lower()
         senha = request.form.get("senha", "")
 
-        if login_bloqueado("padrinho"):
+        if login_bloqueado("padrinho", usuario):
             erro = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
         elif not usuario or not senha:
             erro = "Informe usuário e senha."
@@ -939,14 +958,14 @@ def padrinhos_login():
             with conexao() as conn:
                 padrinho = conn.execute("SELECT * FROM padrinhos WHERE LOWER(usuario) = ?", (usuario,)).fetchone()
                 if padrinho and check_password_hash(padrinho["senha_hash"], senha):
-                    limpar_falhas_login("padrinho")
+                    limpar_falhas_login("padrinho", usuario)
                     session.permanent = True
                     session["padrinho_id"] = padrinho["id"]
                     session["local_liberado"] = True
                     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
                     conn.execute("UPDATE padrinhos SET ultimo_acesso = ? WHERE id = ?", (agora, padrinho["id"]))
                     return redirect(url_for("padrinhos_area"))
-            registrar_falha_login("padrinho")
+            registrar_falha_login("padrinho", usuario)
             erro = "Usuário ou senha inválidos."
 
     return render_template("padrinhos_login.html", erro=erro, usuario=usuario_digitado), (401 if erro else 200)
@@ -1449,9 +1468,18 @@ init_db()
 for _aviso in avisos_seguranca():
     app.logger.warning("[SEGURANÇA] %s", _aviso)
 
+@app.after_request
+def aplicar_cabecalhos_seguranca(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return resp
+
+
 if __name__ == "__main__":
     app.run(
-        host=os.environ.get("HOST", "0.0.0.0"),
+        host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "5000")),
         debug=_env_bool("FLASK_DEBUG", False),
+        threaded=True,
     )

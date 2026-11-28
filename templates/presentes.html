@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#b08d57">
+    <meta name="description" content="Lista de Presentes do casamento de {{ config_casamento.noivos }}.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Lista de Presentes | {{ config_casamento.noivos }}">
+    <meta property="og:description" content="Confira a lista de presentes do nosso casamento ({{ config_casamento.data_exibicao }}).">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
     <title>Lista de Presentes | {{ config_casamento.noivos }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,6 +124,7 @@
                                     data-fallback="gift"
                                     referrerpolicy="no-referrer"
                                     loading="lazy"
+                                    decoding="async"
                                 >
 
                                 <div class="gift-photo-overlay">

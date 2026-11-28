@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#b08d57">
+    <meta name="description" content="Convite de casamento de {{ config_casamento.noivos }} — {{ config_casamento.data_exibicao }} às {{ config_casamento.horario_exibicao }}.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ config_casamento.noivos }} | Convite de Casamento">
+    <meta property="og:description" content="Confirme sua presença e veja a lista de presentes do nosso casamento em {{ config_casamento.data_exibicao }}.">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
     <title>{% block title %}{{ config_casamento.noivos }} | Convite de Casamento{% endblock %}</title>
 
     <!-- Google Fonts -->

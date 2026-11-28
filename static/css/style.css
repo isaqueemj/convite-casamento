@@ -258,6 +258,8 @@ main {
     overflow: hidden;
     box-shadow: 0 8px 24px rgba(46, 41, 37, 0.05);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
+    content-visibility: auto;
+    contain-intrinsic-size: 380px;
 }
 
 .gift-card:hover {
@@ -363,6 +365,11 @@ main {
 }
 
 @media (max-width: 576px) {
+    .wedding-navbar {
+        backdrop-filter: none;
+        background-color: #ffffff;
+    }
+
     .countdown-grid {
         grid-template-columns: repeat(4, 1fr);
         gap: 0.5rem;
@@ -370,6 +377,10 @@ main {
 
     .countdown-number {
         font-size: 1.65rem;
+    }
+
+    .gift-photo-overlay {
+        display: none;
     }
 }
 
