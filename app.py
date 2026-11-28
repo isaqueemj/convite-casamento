@@ -696,6 +696,12 @@ def montar_resumo_admin():
 # ROTAS PÚBLICAS (CONVITE, CONFIRMAÇÃO E PRESENTES)
 # =========================================================
 @app.route("/")
+@app.route("/convite-casamento")
+@app.route("/convite-casamento/")
+@app.route("/save-the-date-2027")
+@app.route("/save-the-date-2027/")
+@app.route("/save-the-date-2027/convite-casamento")
+@app.route("/save-the-date-2027/convite-casamento/")
 def index():
     return render_template("index.html", convidado=session.get("convidado"))
 
