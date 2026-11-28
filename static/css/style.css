@@ -1,0 +1,512 @@
+:root {
+    --bg-cream: #faf7f2;
+    --bg-card: #ffffff;
+    --gold: #b08d57;
+    --gold-dark: #8e6f3e;
+    --gold-soft: #f3ece1;
+    --text-main: #2e2925;
+    --text-muted: #6f665f;
+    --border-soft: #e9e1d5;
+    --font-serif: "Cormorant Garamond", Georgia, serif;
+    --font-sans: "Montserrat", system-ui, -apple-system, sans-serif;
+}
+
+body {
+    background-color: var(--bg-cream);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+/* Navbar */
+.wedding-navbar {
+    background-color: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.wedding-brand {
+    font-family: var(--font-serif);
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--text-main);
+    letter-spacing: 0.5px;
+}
+
+.wedding-brand:hover {
+    color: var(--gold-dark);
+}
+
+.wedding-navbar .nav-link {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+.wedding-navbar .nav-link:hover,
+.wedding-navbar .nav-link.active {
+    color: var(--gold-dark);
+}
+
+/* Hero Section */
+.hero-section {
+    background: linear-gradient(180deg, #f3ece1 0%, #faf7f2 100%);
+    border-bottom: 1px solid var(--border-soft);
+    position: relative;
+}
+
+.hero-kicker {
+    display: inline-block;
+    font-size: 0.78rem;
+    letter-spacing: 2.5px;
+    color: var(--gold-dark);
+    font-weight: 600;
+}
+
+.hero-title {
+    font-family: var(--font-serif);
+    font-size: clamp(2.8rem, 6vw, 4.8rem);
+    font-weight: 600;
+    color: var(--text-main);
+    line-height: 1.05;
+}
+
+.hero-subtitle {
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.event-pill {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 50px;
+    padding: 0.55rem 1.2rem;
+    font-size: 0.9rem;
+    color: var(--text-main);
+    box-shadow: 0 4px 14px rgba(46, 41, 37, 0.04);
+}
+
+.event-pill i {
+    color: var(--gold);
+}
+
+/* Countdown */
+.countdown-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(70px, 115px));
+    justify-content: center;
+    gap: 0.9rem;
+}
+
+.countdown-box {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 0.9rem 0.5rem;
+    box-shadow: 0 6px 20px rgba(46, 41, 37, 0.05);
+}
+
+.countdown-number {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--gold-dark);
+    line-height: 1;
+}
+
+.countdown-label {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+}
+
+/* Cards & Typography */
+.wedding-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(46, 41, 37, 0.05);
+}
+
+.section-title {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.step-badge {
+    display: inline-block;
+    background-color: var(--gold-soft);
+    color: var(--gold-dark);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 0.3rem 0.85rem;
+    border-radius: 50px;
+}
+
+/* Buttons & Inputs */
+.btn-gold {
+    background-color: var(--gold);
+    border-color: var(--gold);
+    color: #fff;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-gold:hover,
+.btn-gold:focus {
+    background-color: var(--gold-dark);
+    border-color: var(--gold-dark);
+    color: #fff;
+}
+
+.btn-outline-gold {
+    border: 1px solid var(--gold);
+    color: var(--gold-dark);
+    background-color: transparent;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-outline-gold:hover,
+.btn-outline-gold.active {
+    background-color: var(--gold);
+    border-color: var(--gold);
+    color: #fff;
+}
+
+.text-gold {
+    color: var(--gold);
+}
+
+.wedding-input {
+    border-color: var(--border-soft);
+    border-radius: 10px;
+}
+
+.wedding-input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 0.2rem rgba(176, 141, 87, 0.2);
+}
+
+/* Confirmation & Companions */
+.guest-summary-box {
+    background-color: var(--bg-cream);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+}
+
+.empty-companions {
+    border: 1px dashed var(--border-soft);
+    border-radius: 12px;
+    background-color: #fdfbf8;
+}
+
+.companion-item {
+    background-color: #fdfbf8;
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.success-icon-circle {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background-color: var(--gold-soft);
+    color: var(--gold-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+}
+
+.wa-preview-box {
+    background-color: #f4f7f5;
+    border: 1px solid #d7e5dc;
+    border-radius: 12px;
+}
+
+.wa-preview-box pre {
+    white-space: pre-wrap;
+    font-family: var(--font-sans);
+    color: var(--text-main);
+}
+
+/* Gifts */
+.gift-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(46, 41, 37, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gift-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgba(46, 41, 37, 0.09);
+}
+
+.gift-img-wrapper {
+    width: 100%;
+    height: 230px;
+    background: linear-gradient(180deg, #ffffff 0%, #faf7f2 100%);
+    border-bottom: 1px solid var(--border-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 12px;
+}
+
+.gift-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
+    border-radius: 10px;
+    transition: transform 0.35s ease;
+}
+
+.gift-status-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-weight: 500;
+    padding: 0.45rem 0.75rem;
+    border-radius: 50px;
+}
+
+.gift-title {
+    font-family: var(--font-serif);
+    font-size: 1.45rem;
+    font-weight: 600;
+}
+
+.gift-price {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--gold-dark);
+}
+
+/* Admin */
+.admin-lock-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background-color: var(--gold-soft);
+    color: var(--gold-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.stat-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(46, 41, 37, 0.04);
+}
+
+.wedding-tabs .nav-link {
+    color: var(--text-muted);
+    font-weight: 500;
+    border-radius: 10px 10px 0 0;
+}
+
+.wedding-tabs .nav-link.active {
+    color: var(--gold-dark);
+    background-color: var(--bg-card);
+    border-color: var(--border-soft) var(--border-soft) var(--bg-card);
+}
+
+.admin-gift-thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border-soft);
+}
+
+/* Footer */
+.wedding-footer {
+    border-top: 1px solid var(--border-soft);
+    background-color: var(--bg-card);
+}
+
+.footer-monogram {
+    font-family: var(--font-serif);
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--gold-dark);
+}
+
+@media (max-width: 576px) {
+    .countdown-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.5rem;
+    }
+
+    .countdown-number {
+        font-size: 1.65rem;
+    }
+}
+
+/* === Foto Interativa dos Presentes & Roleta === */
+.gift-photo-interactive {
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.gift-photo-interactive .gift-img {
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.gift-photo-interactive:hover .gift-img {
+    transform: scale(1.04);
+}
+
+.gift-photo-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.42) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.gift-photo-interactive:hover .gift-photo-overlay,
+.gift-photo-interactive:focus-visible .gift-photo-overlay {
+    opacity: 1;
+}
+
+.gift-zoom-pill {
+    background-color: rgba(255, 255, 255, 0.92);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.45rem 0.95rem;
+    border-radius: 50px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    transform: translateY(8px);
+    transition: transform 0.3s ease;
+}
+
+.gift-photo-interactive:hover .gift-zoom-pill {
+    transform: translateY(0);
+}
+
+.btn-gift-react {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 3;
+    border: none;
+    background-color: rgba(255, 255, 255, 0.92);
+    color: var(--text-main);
+    border-radius: 50px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transition: transform 0.18s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-gift-react:hover {
+    transform: scale(1.08);
+    background-color: #ffffff;
+}
+
+.btn-gift-react.reacted {
+    background-color: var(--gold);
+    color: #ffffff;
+}
+
+.gift-card.roulette-highlight {
+    outline: 3px solid var(--gold);
+    box-shadow: 0 0 0 6px rgba(176, 141, 87, 0.28);
+    transform: translateY(-6px) scale(1.02);
+    transition: all 0.15s ease;
+}
+
+/* Upload zone no painel ADM */
+.upload-zone {
+    cursor: pointer;
+    border-style: dashed !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.upload-zone:hover,
+.upload-zone.dragover {
+    background-color: var(--gold-soft) !important;
+    border-color: var(--gold) !important;
+}
+
+/* Evita corte e esticamento no modal de foto ampliada */
+.lightbox-photo {
+    max-width: 100%;
+    max-height: 75vh;
+    width: auto !important;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Espaçamento entre os botões de ação do card */
+.gift-action-slot {
+    gap: 0.4rem !important;
+}
+
+/* Botão secundário "Ver na loja" alinhado ao botão Presentear */
+.gift-store-link {
+    width: 100%;
+    padding: 0.32rem 0.75rem !important; /* Sobrescreve o p-0 do Bootstrap */
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #9a7c4d !important;
+    background-color: transparent;
+    border: 1px solid #d9c8ab !important;
+    border-radius: 0.45rem;
+    text-decoration: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.gift-store-link:hover,
+.gift-store-link:focus,
+.gift-store-link:active {
+    color: #7a5f35 !important;
+    background-color: #f8f3eb !important;
+    border-color: #a68858 !important;
+    text-decoration: none !important;
+}

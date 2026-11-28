@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Confirmar Presença | {{ config_casamento.noivos }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="wedding-card p-4 p-md-5">
+                    <div class="text-center mb-4">
+                        <span class="step-badge">Etapa 2 de 3</span>
+                        <h1 class="section-title mt-2 mb-2">Confirmação de Presença</h1>
+                        <p class="text-muted small mb-0">
+                            Revise seus dados e adicione os familiares ou acompanhantes que virão com você.
+                        </p>
+                    </div>
+
+                    <!-- Resumo do Convidado Titular -->
+                    <div class="guest-summary-box p-3 p-md-4 mb-4">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <span class="text-uppercase small text-muted fw-semibold d-block">Convidado(a) Titular</span>
+                                <h5 class="mb-1 mt-1" id="titularNome">{{ convidado.nome }}</h5>
+                                <div class="small text-muted">
+                                    <span class="me-3"><i class="bi bi-whatsapp me-1"></i><span id="titularTelefone">{{ convidado.telefone }}</span></span>
+                                    {% if convidado.email %}
+                                    <span><i class="bi bi-envelope me-1"></i><span id="titularEmail">{{ convidado.email }}</span></span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-pencil me-1"></i>Alterar dados
+                            </a>
+                        </div>
+                    </div>
+
+                    {% if existente %}
+                    <div class="alert alert-info py-2 small mb-4" role="alert">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Já encontramos uma confirmação para este WhatsApp. Ao confirmar abaixo, seus dados e acompanhantes serão <strong>atualizados</strong> sem duplicar seu nome na lista.
+                    </div>
+                    {% endif %}
+
+                    <!-- Formulário de Acompanhantes e Confirmação -->
+                    <form id="formConfirmacao" novalidate
+                          data-existente='{{ (existente or {}) | tojson }}'>
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <div>
+                                <h5 class="mb-0">Quem vai com você?</h5>
+                                <small class="text-muted">Adicione pai, mãe, irmãos, cônjuge ou filhos que irão junto.</small>
+                            </div>
+                            <button type="button" class="btn btn-outline-gold" id="btnAddAcompanhante">
+                                <i class="bi bi-person-plus me-1"></i>+ Adicionar Acompanhante
+                            </button>
+                        </div>
+
+                        <div id="listaAcompanhantes" class="mb-4">
+                            <div class="empty-companions text-center py-4 px-3" id="emptyAcompanhantes">
+                                <i class="bi bi-people fs-3 d-block mb-1 text-muted"></i>
+                                <span class="small text-muted">Nenhum acompanhante adicionado. Se você for sozinho(a), basta confirmar abaixo.</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="observacoes" class="form-label fw-medium">
+                                Observações ou restrições alimentares <span class="text-muted fw-normal">(opcional)</span>
+                            </label>
+                            <textarea
+                                class="form-control wedding-input"
+                                id="observacoes"
+                                rows="2"
+                                placeholder="Ex: Alergia alimentar, vegetariano, recado para os noivos..."
+                            ></textarea>
+                        </div>
+
+                        <div id="erroConfirmacao" class="alert alert-danger d-none py-2 small" role="alert"></div>
+
+                        <button type="submit" class="btn btn-gold btn-lg w-100" id="btnConfirmarPresenca">
+                            <i class="bi bi-check2-circle me-2"></i>Confirmar Presença e Enviar no WhatsApp
+                        </button>
+                    </form>
+
+                    <!-- Painel pós-confirmação -->
+                    <div id="painelSucesso" class="d-none text-center py-3">
+                        <div class="success-icon-circle mx-auto mb-3">
+                            <i class="bi bi-heart-fill"></i>
+                        </div>
+                        <h3 class="section-title mb-2">Presença Confirmada!</h3>
+                        <p class="text-muted mb-3">
+                            Abrimos o WhatsApp em uma nova aba para enviar sua confirmação. Você será redirecionado para a Lista de Presentes em
+                            <strong><span id="redirectTimer">5</span>s</strong>.
+                        </p>
+
+                        <!-- Localização liberada pós-confirmação -->
+                        <div class="p-3 rounded-3 bg-light border text-start mb-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <div class="small fw-semibold text-gold"><i class="bi bi-geo-alt-fill me-1"></i>Local da Cerimônia</div>
+                                    <div class="fw-medium">{{ config_casamento.local }}</div>
+                                    <div class="small text-muted">{{ config_casamento.endereco }}</div>
+                                </div>
+                                <a href="{{ config_casamento.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-gold">
+                                    <i class="bi bi-map me-1"></i>Abrir no Maps
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="wa-preview-box text-start p-3 mb-3">
+                            <div class="small fw-semibold text-muted mb-1">Mensagem pronta para WhatsApp / Grupo:</div>
+                            <pre id="waMensagemTexto" class="mb-0 small"></pre>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <a id="btnAbrirWhatsappNovamente" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success">
+                                <i class="bi bi-whatsapp me-1"></i>Abrir WhatsApp
+                            </a>
+                            <button type="button" id="btnCopiarMensagem" class="btn btn-outline-secondary">
+                                <i class="bi bi-clipboard me-1"></i>Copiar mensagem
+                            </button>
+                            <a id="btnIrPresentesAgora" href="{{ url_for('presentes') }}" class="btn btn-gold">
+                                Ir para Lista de Presentes <i class="bi bi-gift ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/confirmacao.js') }}"></script>
+{% endblock %}

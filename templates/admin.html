@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo | {{ config_casamento.noivos }}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg wedding-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand wedding-brand" href="{{ url_for('index') }}">{{ config_casamento.noivos }}</a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Abrir navegação">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">Convite</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('confirmacao') }}">Confirmação</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('presentes') }}">Lista de Presentes</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('padrinhos_area') }}"><i class="bi bi-stars me-1"></i>Área dos Padrinhos</a>
+                    </li>
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-sm btn-gold" href="{{ url_for('admin_dashboard') }}">
+                            <i class="bi bi-shield-lock me-1"></i>Área ADM
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <section class="py-4 py-md-5">
+            <div class="container">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                    <div>
+                        <span class="step-badge">Área dos Noivos</span>
+                        <h1 class="section-title fs-2 mt-1 mb-0">Painel Administrativo</h1>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnAtualizarDados">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Atualizar
+                        </button>
+                        <a href="{{ url_for('admin_logout') }}" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-box-arrow-right me-1"></i>Sair
+                        </a>
+                    </div>
+                </div>
+
+                {% for aviso in avisos %}
+                <div class="alert alert-warning d-flex align-items-start gap-2 py-2 small" role="alert">
+                    <i class="bi bi-shield-exclamation fs-5"></i>
+                    <div>{{ aviso }}</div>
+                </div>
+                {% endfor %}
+
+                <div id="alertaDuplicados" class="alert alert-info py-2 small {% if not resumo.stats.confirmacoes_duplicadas %}d-none{% endif %}" role="alert">
+                    <i class="bi bi-people me-1"></i>
+                    Existem <strong id="qtdDuplicados">{{ resumo.stats.confirmacoes_duplicadas }}</strong> telefone(s) com mais de uma confirmação (marcados como <span class="badge bg-warning text-dark">Duplicado</span>).
+                    Novas confirmações com o mesmo WhatsApp agora atualizam o registro existente em vez de duplicar.
+                </div>
+
+                <!-- Cards de Resumo -->
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small text-muted text-uppercase fw-semibold">Confirmados</span>
+                                <i class="bi bi-people-fill text-gold fs-4"></i>
+                            </div>
+                            <h2 class="mt-2 mb-0 fw-bold" id="statTotalPessoas">{{ resumo.stats.total_pessoas }}</h2>
+                            <small class="text-muted">Titulares + acompanhantes</small>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small text-muted text-uppercase fw-semibold">Adultos / Crianças</span>
+                                <i class="bi bi-person-badge text-gold fs-4"></i>
+                            </div>
+                            <h2 class="mt-2 mb-0 fw-bold">
+                                <span id="statAdultos">{{ resumo.stats.total_adultos }}</span>
+                                <span class="text-muted fs-5 fw-normal">/</span>
+                                <span id="statCriancas">{{ resumo.stats.total_criancas }}</span>
+                            </h2>
+                            <small class="text-muted">Distribuição por faixa etária</small>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small text-muted text-uppercase fw-semibold">Presentes Disponíveis</span>
+                                <i class="bi bi-gift text-success fs-4"></i>
+                            </div>
+                            <h2 class="mt-2 mb-0 fw-bold" id="statPresentesDisp">{{ resumo.stats.presentes_disponiveis }}</h2>
+                            <small class="text-muted">Aguardando escolha</small>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="stat-card p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small text-muted text-uppercase fw-semibold">Presentes Escolhidos</span>
+                                <i class="bi bi-bag-heart-fill text-gold fs-4"></i>
+                            </div>
+                            <h2 class="mt-2 mb-0 fw-bold" id="statPresentesEsc">{{ resumo.stats.presentes_escolhidos }}</h2>
+                            <small class="text-muted">Já reservados pelos convidados</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Abas -->
+                <ul class="nav nav-tabs wedding-tabs mb-4" id="adminTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-convidados" data-bs-toggle="tab" data-bs-target="#pane-convidados" type="button" role="tab">
+                            <i class="bi bi-people me-1"></i>Lista de Convidados
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-presentes" data-bs-toggle="tab" data-bs-target="#pane-presentes" type="button" role="tab">
+                            <i class="bi bi-gift me-1"></i>Gestão de Presentes
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-padrinhos" data-bs-toggle="tab" data-bs-target="#pane-padrinhos" type="button" role="tab">
+                            <i class="bi bi-stars me-1"></i>Padrinhos & Madrinhas
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="pane-convidados" role="tabpanel">
+                        <div class="wedding-card p-3 p-md-4">
+                            <div class="row g-2 align-items-center mb-3">
+                                <div class="col-md-6">
+                                    <h5 class="mb-0">Pessoas Confirmadas (Individualizado)</h5>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                        <input type="text" class="form-control" id="buscaConvidados" placeholder="Buscar por nome, parentesco, titular ou telefone...">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Nome</th>
+                                            <th>Tipo</th>
+                                            <th>Parentesco</th>
+                                            <th>Vinculado ao Titular</th>
+                                            <th>Faixa Etária</th>
+                                            <th>Telefone</th>
+                                            <th>Observações</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyConvidados"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="pane-presentes" role="tabpanel">
+                        <div class="wedding-card p-3 p-md-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <h5 class="mb-0">Lista de Presentes</h5>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <!-- <button type="button" class="btn btn-outline-gold btn-sm" id="btnCarregarDivertidos">
+                                        <i class="bi bi-magic me-1"></i>Carregar Presentes Divertidos
+                                    </button> -->
+                                    <!-- <button type="button" class="btn btn-outline-gold btn-sm" id="btnAddPresentesCasa">
+                                        <i class="bi bi-house-heart me-1"></i>Adicionar presentes de casa (Havan)
+                                    </button> -->
+                                    <button type="button" class="btn btn-gold btn-sm" id="btnNovoPresente">
+                                        <i class="bi bi-plus-lg me-1"></i>Adicionar Presente
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Presente</th>
+                                            <th>Valor</th>
+                                            <th>Loja</th>
+                                            <th>Status</th>
+                                            <th>Presenteado por</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyPresentes"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="pane-padrinhos" role="tabpanel">
+                        <div class="wedding-card p-3 p-md-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <h5 class="mb-0">Acessos da Área dos Padrinhos</h5>
+                                    <small class="text-muted">Cadastre login e senha individuais para cada padrinho ou casal.</small>
+                                </div>
+                                <button type="button" class="btn btn-gold btn-sm" id="btnNovoPadrinho">
+                                    <i class="bi bi-person-plus me-1"></i>Cadastrar Padrinho / Madrinha
+                                </button>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Nome</th>
+                                            <th>Papel</th>
+                                            <th>Par no Altar</th>
+                                            <th>Login</th>
+                                            <th>Checklist</th>
+                                            <th>Último Acesso</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyPadrinhos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Modal Presente (Upload Direto) -->
+        <div class="modal fade" id="modalCrudPresente" tabindex="-1" aria-labelledby="modalCrudPresenteLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title section-title fs-4" id="modalCrudPresenteLabel">Novo Presente</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="formCrudPresente" novalidate>
+                            <input type="hidden" id="presenteId">
+
+                            <div class="mb-3">
+                                <label for="presenteNome" class="form-label fw-medium">Nome do Presente <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control wedding-input" id="presenteNome" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="presenteDescricao" class="form-label fw-medium">Descrição</label>
+                                <textarea class="form-control wedding-input" id="presenteDescricao" rows="2"></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="presenteValor" class="form-label fw-medium">Valor Sugerido (R$) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" class="form-control wedding-input" id="presenteValor" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-medium mb-0">Foto do Presente (Upload Direto)</label>
+                                    <button type="button" class="btn btn-link btn-sm text-danger p-0 d-none" id="btnRemoverImagem">
+                                        <i class="bi bi-x-circle me-1"></i>Remover foto
+                                    </button>
+                                </div>
+
+                                <div id="zonaUploadImagem" class="upload-zone border rounded-3 p-3 text-center bg-light mb-2" role="button" tabindex="0">
+                                    <img
+                                        id="previewPresenteImg"
+                                        src=""
+                                        alt="Prévia da foto"
+                                        class="img-fluid rounded-3 mb-2 d-none"
+                                        style="max-height: 180px; object-fit: cover;"
+                                        referrerpolicy="no-referrer"
+                                    >
+                                    <div id="textoZonaUpload" class="small text-muted">
+                                        <i class="bi bi-cloud-arrow-up fs-3 d-block mb-1 text-gold"></i>
+                                        <strong>Clique para escolher uma foto</strong>, arraste aqui ou pressione <strong>Ctrl + V</strong> para colar uma imagem.
+                                        <div class="mt-1 opacity-75">PNG, JPG, WEBP ou GIF (máx. {{ max_upload_mb }} MB — fotos grandes são reduzidas automaticamente)</div>
+                                    </div>
+                                    <input type="file" id="presenteArquivo" accept="image/png,image/jpeg,image/webp,image/gif" class="d-none">
+                                </div>
+                                <small id="statusUploadImg" class="text-muted d-block mb-2"></small>
+
+                                <label for="presenteImagem" class="form-label small text-muted mb-1">
+                                    …ou cole o <strong>endereço direto da imagem</strong> (botão direito na foto &gt; "Copiar endereço da imagem")
+                                </label>
+                                <input type="text" class="form-control form-control-sm wedding-input" id="presenteImagem" placeholder="https://site.com/foto.jpg" autocomplete="off">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="presenteLink" class="form-label fw-medium">
+                                    <i class="bi bi-shop me-1 text-gold"></i>Link do Produto na Loja <span class="text-muted fw-normal">(opcional)</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control wedding-input" id="presenteLink" placeholder="https://www.loja.com.br/produto..." autocomplete="off">
+                                    <a class="btn btn-outline-secondary disabled" id="btnTestarLink" href="#" target="_blank" rel="noopener noreferrer" title="Abrir o link em nova aba">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                </div>
+                                <div class="form-text">Os convidados verão o botão <strong>"Comprar na loja"</strong> e serão redirecionados para esta página.</div>
+                            </div>
+
+                            <div id="erroCrudPresente" class="alert alert-danger d-none py-2 small"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-gold" id="btnSalvarPresente">Salvar Presente</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Padrinho -->
+        <div class="modal fade" id="modalCrudPadrinho" tabindex="-1" aria-labelledby="modalCrudPadrinhoLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title section-title fs-4" id="modalCrudPadrinhoLabel">Novo Padrinho / Madrinha</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="formCrudPadrinho" novalidate>
+                            <input type="hidden" id="padrinhoId">
+
+                            <div class="mb-3">
+                                <label for="padrinhoNome" class="form-label fw-medium">Nome Completo <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control wedding-input" id="padrinhoNome" placeholder="Ex: Lucas & Mariana" required>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label for="padrinhoPapel" class="form-label fw-medium">Papel</label>
+                                    <select class="form-select wedding-input" id="padrinhoPapel">
+                                        <option value="Padrinho">Padrinho</option>
+                                        <option value="Madrinha">Madrinha</option>
+                                        <option value="Casal de Padrinhos">Casal de Padrinhos</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="padrinhoPar" class="form-label fw-medium">Par na Entrada <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" class="form-control wedding-input" id="padrinhoPar" placeholder="Ex: Entra com Júlia">
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label for="padrinhoUsuario" class="form-label fw-medium">Usuário de Acesso <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control wedding-input" id="padrinhoUsuario" placeholder="Ex: lucas.padrinho" required
+                                           autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30">
+                                    <div class="form-text">3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou _</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="padrinhoSenha" class="form-label fw-medium">Senha <span id="hintSenhaPadrinho" class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control wedding-input" id="padrinhoSenha" placeholder="Mínimo 6 caracteres" autocomplete="new-password" maxlength="128">
+                                        <button class="btn btn-outline-secondary" type="button" id="btnMostrarSenhaPadrinho" title="Mostrar/ocultar senha"><i class="bi bi-eye"></i></button>
+                                        <button class="btn btn-outline-secondary" type="button" id="btnGerarSenhaPadrinho" title="Gerar senha aleatória"><i class="bi bi-magic"></i></button>
+                                    </div>
+                                    <div class="form-text" id="textoAjudaSenha">Mínimo 6 caracteres, diferente do usuário.</div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="padrinhoObservacao" class="form-label fw-medium">Recado Personalizado dos Noivos</label>
+                                <textarea class="form-control wedding-input" id="padrinhoObservacao" rows="2" placeholder="Ex: Obrigado por estar ao nosso lado desde sempre!"></textarea>
+                            </div>
+
+                            <div id="erroCrudPadrinho" class="alert alert-danger d-none py-2 small"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-gold" id="btnSalvarPadrinho">Salvar Padrinho</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="wedding-footer text-center py-4 mt-5">
+        <div class="container">
+            <p class="footer-monogram mb-1">{{ config_casamento.noivos }}</p>
+            <p class="small text-muted mb-0">Painel Administrativo</p>
+        </div>
+    </footer>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+        <div id="globalToast" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="globalToastMessage">Ação concluída.</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/global.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

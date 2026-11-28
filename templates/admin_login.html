@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Login ADM | {{ config_casamento.noivos }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6 col-lg-4">
+                <div class="wedding-card p-4 p-md-5 mt-4">
+                    <div class="text-center mb-4">
+                        <div class="admin-lock-badge mx-auto mb-3">
+                            <i class="bi bi-shield-lock"></i>
+                        </div>
+                        <h2 class="section-title fs-3 mb-1">Painel Administrativo</h2>
+                        <p class="small text-muted mb-0">Acesso restrito aos noivos</p>
+                    </div>
+
+                    {% if erro %}
+                    <div class="alert alert-danger py-2 small" role="alert">
+                        <i class="bi bi-exclamation-triangle me-1"></i>{{ erro }}
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('admin_login') }}">
+                        <div class="mb-3">
+                            <label for="usuario" class="form-label fw-medium">Usuário</label>
+                            <input type="text" class="form-control wedding-input" id="usuario" name="usuario" required autofocus>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="senha" class="form-label fw-medium">Senha</label>
+                            <input type="password" class="form-control wedding-input" id="senha" name="senha" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-gold w-100">
+                            Entrar no Painel <i class="bi bi-box-arrow-in-right ms-1"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
