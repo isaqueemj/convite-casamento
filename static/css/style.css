@@ -381,6 +381,13 @@ main {
     word-break: break-word;
 }
 
+/* Destaque Verde Oliva (#6B7B54) para Padrinhos (número e tipo) */
+.badge-padrinho-verde {
+    background-color: #6B7B54 !important;
+    color: #ffffff !important;
+    border-color: #6B7B54 !important;
+}
+
 .admin-gift-thumb {
     width: 48px;
     height: 48px;

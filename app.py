@@ -1000,6 +1000,27 @@ def montar_resumo_admin():
         if c["telefone_digitos"]:
             contagem_telefone[c["telefone_digitos"]] += 1
 
+    # Mapeia nomes cadastrados como Padrinhos (incluindo casais separados por & / - / e)
+    padrinhos_por_nome = {}
+    for p_row in padrinhos_rows:
+        n_completo = (p_row["nome"] or "").strip()
+        if not n_completo:
+            continue
+        padrinhos_por_nome[n_completo.lower()] = p_row["papel"] or "Padrinho"
+        for parte in re.split(r"\s+(?:&|-|e)\s+", n_completo, flags=re.I):
+            pt = parte.strip().lower()
+            if len(pt) >= 2 and pt not in padrinhos_por_nome:
+                padrinhos_por_nome[pt] = p_row["papel"] or "Padrinho"
+
+    def _verificar_eh_padrinho(nome_pessoa, parentesco_pessoa=""):
+        nm = (nome_pessoa or "").strip().lower()
+        if nm in padrinhos_por_nome:
+            return True, padrinhos_por_nome[nm]
+        par = (parentesco_pessoa or "").strip().lower()
+        if "padrinho" in par or "madrinha" in par:
+            return True, parentesco_pessoa
+        return False, ""
+
     # Numeração sequencial por ordem de adição na lista (do primeiro adicionado #1 em diante)
     num_titular_por_id = {}
     num_acomp_por_id = {}
@@ -1011,6 +1032,9 @@ def montar_resumo_admin():
             contador_seq += 1
             num_acomp_por_id[a_asc["id"]] = contador_seq
             a_asc["numero_convidado"] = contador_seq
+            eh_pad_ac, papel_pad_ac = _verificar_eh_padrinho(a_asc["nome"], a_asc.get("parentesco", ""))
+            a_asc["eh_padrinho"] = eh_pad_ac
+            a_asc["papel_padrinho"] = papel_pad_ac
 
     pessoas = []
     confirmacoes_lista = []
@@ -1043,10 +1067,13 @@ def montar_resumo_admin():
                     total_adultos += 1
 
         num_tit = num_titular_por_id.get(c["id"], 0)
+        eh_pad_tit, papel_pad_tit = _verificar_eh_padrinho(c["nome"], "Titular")
         confirmacoes_lista.append(
             {
                 "id": c["id"],
                 "numero_convidado": num_tit,
+                "eh_padrinho": eh_pad_tit,
+                "papel_padrinho": papel_pad_tit,
                 "nome": c["nome"],
                 "telefone": c["telefone"],
                 "email": c["email"],
@@ -1068,7 +1095,10 @@ def montar_resumo_admin():
                 "acompanhante_id": None,
                 "numero_convidado": num_tit,
                 "nome": c["nome"],
-                "tipo": "Titular",
+                "tipo": "Padrinho" if eh_pad_tit else "Titular",
+                "tipo_base": "Titular",
+                "eh_padrinho": eh_pad_tit,
+                "papel_padrinho": papel_pad_tit,
                 "parentesco": "Titular",
                 "vinculado_a": "-",
                 "faixa_etaria": "Adulto",
@@ -1085,13 +1115,17 @@ def montar_resumo_admin():
             }
         )
         for a in acomps_deste:
+            eh_pad_a = bool(a.get("eh_padrinho"))
             pessoas.append(
                 {
                     "registro_id": c["id"],
                     "acompanhante_id": a["id"],
                     "numero_convidado": num_acomp_por_id.get(a["id"], 0),
                     "nome": a["nome"],
-                    "tipo": "Acompanhante",
+                    "tipo": "Padrinho" if eh_pad_a else "Acompanhante",
+                    "tipo_base": "Acompanhante",
+                    "eh_padrinho": eh_pad_a,
+                    "papel_padrinho": a.get("papel_padrinho", ""),
                     "parentesco": a["parentesco"],
                     "vinculado_a": c["nome"],
                     "faixa_etaria": a["faixa_etaria"],

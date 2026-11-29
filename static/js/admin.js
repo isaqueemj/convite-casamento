@@ -175,11 +175,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const filtrados = (estado.pessoas || []).filter((p) => {
-            if (filtroTipo !== "todos" && p.tipo !== filtroTipo) return false;
+            if (filtroTipo !== "todos") {
+                if (filtroTipo === "Padrinho") {
+                    if (!p.eh_padrinho && p.tipo !== "Padrinho") return false;
+                } else if (p.tipo !== filtroTipo && p.tipo_base !== filtroTipo) {
+                    return false;
+                }
+            }
             if (filtroFaixa !== "todos" && p.faixa_etaria !== filtroFaixa) return false;
 
             if (filtroFamilia !== "todos") {
-                if (p.tipo === "Titular") {
+                if (p.tipo_base === "Titular" || p.tipo === "Titular") {
                     // Se filtrar por parentesco específico, verifica se o titular possui acompanhantes daquela categoria
                     const conf = (estado.confirmacoes || []).find((c) => c.id === p.registro_id);
                     const acomps = conf?.acompanhantes || [];
@@ -233,11 +239,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         tbody.innerHTML = filtrados
             .map((p) => {
-                let badgeTipo =
-                    p.tipo === "Titular"
+                const ehPad = !!(p.eh_padrinho || p.tipo === "Padrinho");
+                const ehTitular = p.tipo_base === "Titular" || p.tipo === "Titular";
+
+                let badgeTipo = ehPad
+                    ? '<span class="badge badge-padrinho-verde" style="background-color: #6B7B54; color: #fff;"><i class="bi bi-stars me-1"></i>Padrinho</span>'
+                    : ehTitular
                         ? '<span class="badge bg-dark">Titular</span>'
                         : '<span class="badge bg-light text-dark border">Acompanhante</span>';
-                if (p.tipo === "Titular" && p.duplicado) {
+                if (ehTitular && p.duplicado) {
                     badgeTipo += ' <span class="badge bg-warning text-dark" title="Há mais de uma confirmação com este WhatsApp">Duplicado</span>';
                 }
 
@@ -255,7 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 const st = p.status_aprovacao || (p.validado ? "aprovado" : "pendente");
                 let badgeValidacao = "";
-                if (p.tipo === "Titular") {
+                if (ehTitular) {
                     if (st === "aprovado") {
                         badgeValidacao = `<span class="badge bg-success"><i class="bi bi-check2-circle me-1"></i>Aprovado</span>`;
                     } else if (st === "recusado") {
@@ -297,8 +307,10 @@ document.addEventListener("DOMContentLoaded", () => {
                                data-conf-id="${escaparHtml(p.registro_id)}" data-nome="${escaparHtml(p.nome)}"
                                title="Excluir titular e seus acompanhantes"><i class="bi bi-trash"></i></button>`;
 
-                const emailLinha = p.tipo === "Titular" && p.email ? `<div class="small text-muted">${escaparHtml(p.email)}</div>` : "";
-                const numBadge = `<span class="badge rounded-pill bg-gold text-white" style="background-color: var(--gold);">#${escaparHtml(p.numero_convidado || "-")}</span>`;
+                const emailLinha = ehTitular && p.email ? `<div class="small text-muted">${escaparHtml(p.email)}</div>` : "";
+                const corNumero = ehPad ? "#6B7B54" : "var(--gold)";
+                const classeNumero = ehPad ? "badge-padrinho-verde" : "bg-gold";
+                const numBadge = `<span class="badge rounded-pill ${classeNumero} text-white" style="background-color: ${corNumero};">#${escaparHtml(p.numero_convidado || "-")}</span>`;
 
                 return `
                     <tr>
@@ -671,12 +683,15 @@ document.addEventListener("DOMContentLoaded", () => {
                                       a.faixa_etaria === "Criança" && a.idade !== null && a.idade !== undefined
                                           ? ` (${a.idade} ${Number(a.idade) === 1 ? "ano" : "anos"})`
                                           : "";
-                                  const numAcomp = a.numero_convidado ? `<span class="badge rounded-pill bg-gold text-white me-1" style="background-color: var(--gold);">#${escaparHtml(a.numero_convidado)}</span>` : "";
+                                  const corNumAcomp = a.eh_padrinho ? "#6B7B54" : "var(--gold)";
+                                  const clsNumAcomp = a.eh_padrinho ? "badge-padrinho-verde" : "bg-gold";
+                                  const numAcomp = a.numero_convidado ? `<span class="badge rounded-pill ${clsNumAcomp} text-white me-1" style="background-color: ${corNumAcomp};">#${escaparHtml(a.numero_convidado)}</span>` : "";
+                                  const badgePadAcomp = a.eh_padrinho ? ' <span class="badge badge-padrinho-verde ms-1" style="background-color: #6B7B54; color: #fff;"><i class="bi bi-stars me-1"></i>Padrinho</span>' : "";
                                   return `
                                     <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-white mb-1">
                                         <div class="small">
                                             ${numAcomp}
-                                            <strong>${escaparHtml(a.nome)}</strong>
+                                            <strong>${escaparHtml(a.nome)}</strong>${badgePadAcomp}
                                             <span class="text-muted">(${escaparHtml(a.parentesco)} - ${escaparHtml(a.faixa_etaria)}${detIdade})</span>
                                         </div>
                                         <div class="d-flex gap-1">
@@ -705,7 +720,12 @@ document.addEventListener("DOMContentLoaded", () => {
                        </a>`
                     : "";
 
-                const numTit = c.numero_convidado ? `<span class="badge rounded-pill bg-gold text-white me-1" style="background-color: var(--gold);">#${escaparHtml(c.numero_convidado)}</span>` : "";
+                const corNumTit = c.eh_padrinho ? "#6B7B54" : "var(--gold)";
+                const clsNumTit = c.eh_padrinho ? "badge-padrinho-verde" : "bg-gold";
+                const numTit = c.numero_convidado ? `<span class="badge rounded-pill ${clsNumTit} text-white me-1" style="background-color: ${corNumTit};">#${escaparHtml(c.numero_convidado)}</span>` : "";
+                const badgeTipoTit = c.eh_padrinho
+                    ? '<span class="badge badge-padrinho-verde" style="background-color: #6B7B54; color: #fff;"><i class="bi bi-stars me-1"></i>Padrinho</span>'
+                    : '<span class="badge bg-dark">Titular</span>';
 
                 return `
                     <div class="col-md-6">
@@ -713,7 +733,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             <div>
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                     <div>
-                                        <div class="fw-bold fs-6">${numTit}${escaparHtml(c.nome)} <span class="badge bg-dark">Titular</span></div>
+                                        <div class="fw-bold fs-6">${numTit}${escaparHtml(c.nome)} ${badgeTipoTit}</div>
                                         <div class="small text-muted"><i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(c.telefone)}</div>
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
