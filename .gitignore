@@ -29,8 +29,11 @@ static/uploads/presentes/*
 static/uploads/fotos/*
 !static/uploads/fotos/.gitkeep
 
-# IDE / Sistema Operacional
+# IDE / Sistema Operacional / Binários locais
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+cloudflared.exe
+*.pem
+iniciar_dominio_oficial.bat

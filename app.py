@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from urllib.parse import parse_qs, quote, urlparse
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -369,7 +369,7 @@ def caminho_upload_local(url):
 
 
 def normalizar_imagem_url(valor):
-    """Valida a imagem do presente: upload local existente ou URL http(s) direta da imagem."""
+    """Valida a imagem do presente: upload local/banco existente ou URL http(s) direta da imagem."""
     url = (valor or "").strip()
     if not url:
         return ""
@@ -378,7 +378,10 @@ def normalizar_imagem_url(valor):
         if not caminho:
             raise ErroValidacao("Caminho de imagem local inválido. Envie a foto novamente pelo painel.")
         if not os.path.isfile(caminho):
-            raise ErroValidacao("A foto enviada não foi encontrada no servidor. Envie-a novamente.")
+            with conexao() as conn:
+                no_banco = conn.execute("SELECT 1 FROM uploads_binarios WHERE caminho = ? LIMIT 1", (url,)).fetchone()
+            if not no_banco:
+                raise ErroValidacao("A foto enviada não foi encontrada no servidor. Envie-a novamente.")
         return url
     if url.lower().startswith("data:"):
         raise ErroValidacao("Use o botão de upload para enviar a foto (imagens coladas como texto não são aceitas).")
@@ -421,18 +424,37 @@ def detectar_tipo_imagem(cabecalho):
     return None
 
 
+MIME_POR_EXTENSAO = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "webp": "image/webp",
+    "gif": "image/gif",
+}
+
+
+def salvar_upload_no_banco(conn, url_relativa, tipo, dados_bytes):
+    """Persiste os bytes da imagem na tabela uploads_binarios para não sumir em servidores cloud (ex.: Render Free)."""
+    mime = MIME_POR_EXTENSAO.get(tipo, "application/octet-stream")
+    conn.execute(
+        "INSERT INTO uploads_binarios (caminho, mime_type, dados) VALUES (?, ?, ?) ON CONFLICT(caminho) DO UPDATE SET mime_type = excluded.mime_type, dados = excluded.dados",
+        (url_relativa, mime, sqlite3.Binary(dados_bytes)),
+    )
+
+
 def remover_upload_se_orfao(conn, url):
-    """Apaga o arquivo local da imagem se nenhum presente ou foto da galeria o utiliza mais."""
-    caminho = caminho_upload_local(url)
-    if not caminho or not os.path.isfile(caminho):
+    """Apaga o arquivo local e do banco se nenhum presente ou foto da galeria o utiliza mais."""
+    if not url:
         return
     em_uso_pres = conn.execute("SELECT 1 FROM presentes WHERE imagem_url = ? LIMIT 1", (url,)).fetchone()
     em_uso_foto = conn.execute("SELECT 1 FROM fotos WHERE imagem_url = ? LIMIT 1", (url,)).fetchone()
     if not em_uso_pres and not em_uso_foto:
-        try:
-            os.remove(caminho)
-        except OSError:
-            pass
+        conn.execute("DELETE FROM uploads_binarios WHERE caminho = ?", (url,))
+        caminho = caminho_upload_local(url)
+        if caminho and os.path.isfile(caminho):
+            try:
+                os.remove(caminho)
+            except OSError:
+                pass
 
 
 def limpar_uploads_orfaos(conn, idade_minima_horas=24):
@@ -453,9 +475,105 @@ def limpar_uploads_orfaos(conn, idade_minima_horas=24):
 
 
 # =========================================================
-# BANCO DE DADOS
+# BANCO DE DADOS (SQLite local OU PostgreSQL na nuvem via DATABASE_URL)
 # =========================================================
+DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+USING_POSTGRES = DATABASE_URL.startswith(("postgresql://", "postgres://"))
+
+
+def _traduzir_sql_postgres(sql):
+    """Converte automaticamente queries SQLite para PostgreSQL mantendo compatibilidade 100%."""
+    s = sql.strip()
+    s = re.sub(
+        r"strftime\(\s*'%d/%m/%Y %H:%M'\s*,\s*([a-zA-Z0-9_.]+)\s*(?:,\s*'localtime'\s*)?\)",
+        r"to_char(\1, 'DD/MM/YYYY HH24:MI')",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", "SERIAL PRIMARY KEY", s, flags=re.I)
+    s = re.sub(r"\bDATETIME\b", "TIMESTAMP", s, flags=re.I)
+    s = re.sub(r"\bBLOB\b", "BYTEA", s, flags=re.I)
+    s = re.sub(r"\bCOLLATE\s+NOCASE\b", "", s, flags=re.I)
+    s = s.replace("?", "%s")
+    return s
+
+
+class _PgCursorWrapper:
+    def __init__(self, cur, lastrowid=None):
+        self._cur = cur
+        self.lastrowid = lastrowid
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    def __iter__(self):
+        return iter(self._cur)
+
+
+class _PgConnectionWrapper:
+    """Emula a interface do sqlite3.Connection sobre psycopg2 (RealDictCursor)."""
+
+    def __init__(self, raw_conn):
+        import psycopg2.extras
+
+        self._conn = raw_conn
+        self._cursor_factory = psycopg2.extras.RealDictCursor
+
+    def execute(self, sql, params=()):
+        s = _traduzir_sql_postgres(sql)
+        cur = self._conn.cursor(cursor_factory=self._cursor_factory)
+        eh_insert = bool(re.match(r"^\s*INSERT\s+INTO\s+(confirmacoes|acompanhantes|presentes|padrinhos|padrinhos_mensagens|fotos|recados)\b", s, re.I))
+        if eh_insert and "RETURNING" not in s.upper():
+            s = s.rstrip().rstrip(";") + " RETURNING id"
+            cur.execute(s, tuple(params))
+            row = cur.fetchone()
+            last_id = row["id"] if row and "id" in row else None
+            return _PgCursorWrapper(cur, lastrowid=last_id)
+        cur.execute(s, tuple(params))
+        return _PgCursorWrapper(cur)
+
+    def executemany(self, sql, seq_of_params):
+        s = _traduzir_sql_postgres(sql)
+        cur = self._conn.cursor(cursor_factory=self._cursor_factory)
+        for p in seq_of_params:
+            cur.execute(s, tuple(p))
+        return _PgCursorWrapper(cur)
+
+    def executescript(self, script):
+        # Remove comentários de linha antes de dividir por ';'
+        linhas = [ln for ln in script.splitlines() if not ln.strip().startswith("--")]
+        limpo = "\n".join(linhas)
+        cur = self._conn.cursor()
+        for stmt in limpo.split(";"):
+            st = stmt.strip()
+            if st:
+                cur.execute(_traduzir_sql_postgres(st))
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
 def get_db():
+    if USING_POSTGRES:
+        import psycopg2
+
+        raw = psycopg2.connect(DATABASE_URL, connect_timeout=10)
+        return _PgConnectionWrapper(raw)
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -483,6 +601,10 @@ class conexao:
 
 
 def _garantir_coluna(conn, tabela, coluna, definicao):
+    if USING_POSTGRES:
+        defn_pg = _traduzir_sql_postgres(definicao)
+        conn.execute(f"ALTER TABLE {tabela} ADD COLUMN IF NOT EXISTS {coluna} {defn_pg}")
+        return
     colunas = [row["name"] for row in conn.execute(f"PRAGMA table_info({tabela})").fetchall()]
     if colunas and coluna not in colunas:
         conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {definicao}")
@@ -965,6 +1087,31 @@ def montar_resumo_admin():
 # =========================================================
 # ROTAS PÚBLICAS (CONVITE, CONFIRMAÇÃO E PRESENTES)
 # =========================================================
+@app.route("/static/uploads/<categoria>/<nome>")
+def servir_upload(categoria, nome):
+    """Serve imagens enviadas a partir do disco local ou da tabela uploads_binarios (para nuvem como Render Free)."""
+    if categoria not in ("presentes", "fotos") or not RE_ARQUIVO_UPLOAD.match(nome):
+        return redirect(FALLBACK_IMG_URL)
+    pasta = UPLOAD_FOLDER if categoria == "presentes" else FOTOS_UPLOAD_FOLDER
+    caminho_disco = os.path.join(pasta, nome)
+    if os.path.isfile(caminho_disco):
+        return send_from_directory(pasta, nome, max_age=86400)
+    url_relativa = f"/static/uploads/{categoria}/{nome}"
+    with conexao() as conn:
+        row = conn.execute("SELECT mime_type, dados FROM uploads_binarios WHERE caminho = ?", (url_relativa,)).fetchone()
+    if not row:
+        return redirect(FALLBACK_IMG_URL)
+    dados_bytes = bytes(row["dados"])
+    try:
+        with open(caminho_disco, "wb") as f_out:
+            f_out.write(dados_bytes)
+    except OSError:
+        pass
+    resp = Response(dados_bytes, mimetype=row["mime_type"])
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
 @app.route("/convite")
 def index():
     return render_template("index.html", convidado=session.get("convidado"))
@@ -1262,12 +1409,14 @@ def api_postar_foto_casamento():
 
         nome_arquivo = f"{uuid.uuid4().hex}.{tipo}"
         caminho_completo = os.path.join(FOTOS_UPLOAD_FOLDER, nome_arquivo)
-        arquivo.save(caminho_completo)
-        if os.path.getsize(caminho_completo) == 0:
-            os.remove(caminho_completo)
+        dados_bytes = arquivo.stream.read()
+        if not dados_bytes:
             return erro_json("O arquivo enviado está vazio.")
+        with open(caminho_completo, "wb") as f_out:
+            f_out.write(dados_bytes)
 
         url = FOTOS_URL_PREFIX + nome_arquivo
+        salvar_upload_no_banco(conn, url, tipo, dados_bytes)
         cur = conn.execute(
             "INSERT INTO fotos (categoria, imagem_url, legenda, autor) VALUES ('casamento', ?, ?, ?)",
             (url, legenda, autor),
@@ -1530,13 +1679,17 @@ def api_admin_upload_imagem():
 
     nome_arquivo = f"{uuid.uuid4().hex}.{tipo}"
     caminho_completo = os.path.join(UPLOAD_FOLDER, nome_arquivo)
-    arquivo.save(caminho_completo)
-
-    if os.path.getsize(caminho_completo) == 0:
-        os.remove(caminho_completo)
+    dados_bytes = arquivo.stream.read()
+    if not dados_bytes:
         return erro_json("O arquivo enviado está vazio.")
+    with open(caminho_completo, "wb") as f_out:
+        f_out.write(dados_bytes)
 
-    return jsonify({"ok": True, "url": UPLOAD_URL_PREFIX + nome_arquivo})
+    url_relativa = UPLOAD_URL_PREFIX + nome_arquivo
+    with conexao() as conn:
+        salvar_upload_no_banco(conn, url_relativa, tipo, dados_bytes)
+
+    return jsonify({"ok": True, "url": url_relativa})
 
 
 @app.route("/api/admin/confirmacoes/<int:conf_id>", methods=["DELETE"])
@@ -2010,13 +2163,17 @@ def api_admin_upload_foto():
 
     nome_arquivo = f"{uuid.uuid4().hex}.{tipo}"
     caminho_completo = os.path.join(FOTOS_UPLOAD_FOLDER, nome_arquivo)
-    arquivo.save(caminho_completo)
-
-    if os.path.getsize(caminho_completo) == 0:
-        os.remove(caminho_completo)
+    dados_bytes = arquivo.stream.read()
+    if not dados_bytes:
         return erro_json("O arquivo enviado está vazio.")
+    with open(caminho_completo, "wb") as f_out:
+        f_out.write(dados_bytes)
 
-    return jsonify({"ok": True, "url": FOTOS_URL_PREFIX + nome_arquivo})
+    url_relativa = FOTOS_URL_PREFIX + nome_arquivo
+    with conexao() as conn:
+        salvar_upload_no_banco(conn, url_relativa, tipo, dados_bytes)
+
+    return jsonify({"ok": True, "url": url_relativa})
 
 
 @app.route("/api/admin/fotos", methods=["POST"])

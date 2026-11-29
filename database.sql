@@ -91,3 +91,10 @@ CREATE TABLE IF NOT EXISTS recados (
     status TEXT NOT NULL DEFAULT 'ativo',         -- 'ativo' ou 'arquivado' (no ADM: só arquivar/restaurar/excluir, sem edição)
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS uploads_binarios (
+    caminho TEXT PRIMARY KEY,
+    mime_type TEXT NOT NULL,
+    dados BLOB NOT NULL,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
