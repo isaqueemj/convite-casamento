@@ -483,7 +483,7 @@ if DATABASE_URL.startswith("postgres://"):
 USING_POSTGRES = DATABASE_URL.startswith(("postgresql://", "postgres://"))
 
 
-def _traduzir_sql_postgres(sql):
+def _traduzir_sql_postgres(sql, tem_params=True):
     """Converte automaticamente queries SQLite para PostgreSQL mantendo compatibilidade 100%."""
     s = sql.strip()
     s = re.sub(
@@ -496,7 +496,9 @@ def _traduzir_sql_postgres(sql):
     s = re.sub(r"\bDATETIME\b", "TIMESTAMP", s, flags=re.I)
     s = re.sub(r"\bBLOB\b", "BYTEA", s, flags=re.I)
     s = re.sub(r"\bCOLLATE\s+NOCASE\b", "", s, flags=re.I)
-    s = s.replace("?", "%s")
+    if tem_params:
+        # Escapa % literais (ex.: LIKE 'cfg_%') antes de trocar ? por %s
+        s = s.replace("%", "%%").replace("?", "%s")
     return s
 
 
@@ -528,21 +530,28 @@ class _PgConnectionWrapper:
         self._conn = raw_conn
         self._cursor_factory = psycopg2.extras.RealDictCursor
 
-    def execute(self, sql, params=()):
-        s = _traduzir_sql_postgres(sql)
+    def execute(self, sql, params=None):
+        tem_params = bool(params)
+        s = _traduzir_sql_postgres(sql, tem_params=tem_params)
         cur = self._conn.cursor(cursor_factory=self._cursor_factory)
         eh_insert = bool(re.match(r"^\s*INSERT\s+INTO\s+(confirmacoes|acompanhantes|presentes|padrinhos|padrinhos_mensagens|fotos|recados)\b", s, re.I))
         if eh_insert and "RETURNING" not in s.upper():
             s = s.rstrip().rstrip(";") + " RETURNING id"
-            cur.execute(s, tuple(params))
+            if tem_params:
+                cur.execute(s, tuple(params))
+            else:
+                cur.execute(s)
             row = cur.fetchone()
             last_id = row["id"] if row and "id" in row else None
             return _PgCursorWrapper(cur, lastrowid=last_id)
-        cur.execute(s, tuple(params))
+        if tem_params:
+            cur.execute(s, tuple(params))
+        else:
+            cur.execute(s)
         return _PgCursorWrapper(cur)
 
     def executemany(self, sql, seq_of_params):
-        s = _traduzir_sql_postgres(sql)
+        s = _traduzir_sql_postgres(sql, tem_params=True)
         cur = self._conn.cursor(cursor_factory=self._cursor_factory)
         for p in seq_of_params:
             cur.execute(s, tuple(p))
@@ -556,7 +565,7 @@ class _PgConnectionWrapper:
         for stmt in limpo.split(";"):
             st = stmt.strip()
             if st:
-                cur.execute(_traduzir_sql_postgres(st))
+                cur.execute(_traduzir_sql_postgres(st, tem_params=False))
 
     def commit(self):
         self._conn.commit()
@@ -602,7 +611,7 @@ class conexao:
 
 def _garantir_coluna(conn, tabela, coluna, definicao):
     if USING_POSTGRES:
-        defn_pg = _traduzir_sql_postgres(definicao)
+        defn_pg = _traduzir_sql_postgres(definicao, tem_params=False)
         conn.execute(f"ALTER TABLE {tabela} ADD COLUMN IF NOT EXISTS {coluna} {defn_pg}")
         return
     colunas = [row["name"] for row in conn.execute(f"PRAGMA table_info({tabela})").fetchall()]
