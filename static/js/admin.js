@@ -94,6 +94,21 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("statPresentesDisp").textContent = stats.presentes_disponiveis ?? 0;
         document.getElementById("statPresentesEsc").textContent = stats.presentes_escolhidos ?? 0;
 
+        const elVal = document.getElementById("statConfirmacoesValidadas");
+        const elTotConf = document.getElementById("statTotalConfirmacoes");
+        if (elVal) elVal.textContent = stats.confirmacoes_validadas ?? 0;
+        if (elTotConf) elTotConf.textContent = stats.total_confirmacoes ?? 0;
+
+        const elFotosCasal = document.getElementById("countFotosCasal");
+        const elFotosCas = document.getElementById("countFotosCasamento");
+        if (elFotosCasal) elFotosCasal.textContent = stats.total_fotos_casal ?? 0;
+        if (elFotosCas) elFotosCas.textContent = stats.total_fotos_casamento ?? 0;
+
+        const elRecAtivos = document.getElementById("countRecadosAtivos");
+        const elRecArq = document.getElementById("countRecadosArquivados");
+        if (elRecAtivos) elRecAtivos.textContent = stats.recados_ativos ?? 0;
+        if (elRecArq) elRecArq.textContent = stats.recados_arquivados ?? 0;
+
         const alerta = document.getElementById("alertaDuplicados");
         if (alerta) {
             const qtd = stats.confirmacoes_duplicadas || 0;
@@ -106,14 +121,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const tbody = document.getElementById("tbodyConvidados");
         const termo = (inputBusca.value || "").trim().toLowerCase();
 
-        const filtrados = estado.pessoas.filter((p) => {
+        const filtrados = (estado.pessoas || []).filter((p) => {
             if (!termo) return true;
             const texto = `${p.nome} ${p.tipo} ${p.parentesco} ${p.vinculado_a} ${p.faixa_etaria} ${p.telefone} ${p.email || ""} ${p.observacoes}`.toLowerCase();
             return texto.includes(termo);
         });
 
         if (filtrados.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">Nenhum convidado encontrado.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">Nenhum convidado encontrado.</td></tr>`;
             return;
         }
 
@@ -139,6 +154,15 @@ document.addEventListener("DOMContentLoaded", () => {
                     badgeFaixa = `<span class="badge bg-info-subtle text-info-emphasis">Criança${textoIdade}</span>${regraBuffet}`;
                 }
 
+                const badgeValidacao =
+                    p.tipo === "Titular"
+                        ? p.validado
+                            ? `<button type="button" class="btn btn-sm btn-success py-0 px-2 btn-validar-conf" data-conf-id="${escaparHtml(p.registro_id)}" title="Clique para desmarcar"><i class="bi bi-check2-circle me-1"></i>Conferido</button>`
+                            : `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-validar-conf" data-conf-id="${escaparHtml(p.registro_id)}" title="Clique para marcar como conferido"><i class="bi bi-circle me-1"></i>Validar</button>`
+                        : p.validado
+                            ? '<span class="badge bg-success-subtle text-success-emphasis">Titular conferido</span>'
+                            : '<span class="badge bg-light text-muted border">Pendente</span>';
+
                 const btnExcluir = p.acompanhante_id
                     ? `<button type="button" class="btn btn-sm btn-outline-danger btn-del-acomp"
                                data-conf-id="${escaparHtml(p.registro_id)}" data-acomp-id="${escaparHtml(p.acompanhante_id)}"
@@ -157,6 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <td>${escaparHtml(p.vinculado_a)}</td>
                         <td>${badgeFaixa}</td>
                         <td class="text-nowrap">${escaparHtml(p.telefone)}</td>
+                        <td>${badgeValidacao}</td>
                         <td class="small text-muted">${escaparHtml(p.observacoes || "-")}</td>
                         <td class="text-end">${btnExcluir}</td>
                     </tr>`;
@@ -263,11 +288,139 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("");
     }
 
+    let filtroCategoriaFoto = "todas";
+
+    function renderizarFotos() {
+        const grid = document.getElementById("gridAdminFotos");
+        if (!grid) return;
+        const todas = estado.fotos || [];
+        const lista = filtroCategoriaFoto === "todas" ? todas : todas.filter((f) => f.categoria === filtroCategoriaFoto);
+
+        if (lista.length === 0) {
+            grid.innerHTML = `<div class="col-12 text-center py-4 text-muted">Nenhuma foto cadastrada nesta seção.</div>`;
+            return;
+        }
+
+        grid.innerHTML = lista
+            .map((f) => {
+                const badgeCat =
+                    f.categoria === "casal"
+                        ? '<span class="badge bg-gold text-white" style="background-color: var(--gold);">Casal</span>'
+                        : '<span class="badge bg-dark">Dia do Casamento</span>';
+                return `
+                    <div class="col-sm-6 col-md-4">
+                        <div class="border rounded-3 overflow-hidden bg-white h-100 d-flex flex-column">
+                            <div style="height: 150px; background: #faf7f2; overflow: hidden;">
+                                <img src="${escaparHtml(f.imagem_src)}" alt="${escaparHtml(f.legenda || "")}" style="width:100%; height:100%; object-fit:cover;" loading="lazy" data-fallback="gift">
+                            </div>
+                            <div class="p-2 flex-grow-1 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        ${badgeCat}
+                                        <small class="text-muted" style="font-size:0.7rem;">${escaparHtml(f.criado_em || "")}</small>
+                                    </div>
+                                    <div class="small fw-medium text-truncate">${escaparHtml(f.legenda || "Sem legenda")}</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">Por: ${escaparHtml(f.autor || "Noivos")}</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-danger w-100 mt-2 btn-excluir-foto" data-id="${escaparHtml(f.id)}">
+                                    <i class="bi bi-trash me-1"></i>Excluir
+                                </button>
+                            </div>
+                        </div>
+                    </div>`;
+            })
+            .join("");
+    }
+
+    function renderizarRecados() {
+        const tbody = document.getElementById("tbodyRecados");
+        if (!tbody) return;
+        const lista = estado.recados || [];
+
+        if (lista.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Nenhum recado recebido no mural ainda.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = lista
+            .map((r) => {
+                const isAtivo = r.status === "ativo";
+                const badgeStatus = isAtivo
+                    ? '<span class="badge bg-success-subtle text-success-emphasis">Visível no Mural</span>'
+                    : '<span class="badge bg-secondary">Arquivado</span>';
+                const btnStatus = isAtivo
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary btn-status-recado" data-id="${escaparHtml(r.id)}" data-status="arquivado" title="Arquivar recado (ocultar do mural)">
+                           <i class="bi bi-archive me-1"></i>Arquivar
+                       </button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-success btn-status-recado" data-id="${escaparHtml(r.id)}" data-status="ativo" title="Voltar recado para o mural">
+                           <i class="bi bi-arrow-counterclockwise me-1"></i>Voltar ao Mural
+                       </button>`;
+
+                return `
+                    <tr>
+                        <td class="fw-medium text-nowrap">${escaparHtml(r.nome)}</td>
+                        <td class="small fst-italic">"${escaparHtml(r.mensagem)}"</td>
+                        <td class="small text-muted text-nowrap">${escaparHtml(r.criado_em || "")}</td>
+                        <td>${badgeStatus}</td>
+                        <td class="text-end text-nowrap">
+                            ${btnStatus}
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-excluir-recado ms-1" data-id="${escaparHtml(r.id)}" data-nome="${escaparHtml(r.nome)}" title="Excluir permanentemente">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            })
+            .join("");
+    }
+
+    function renderizarConfiguracoes() {
+        const cfg = estado.config || {};
+        const switchFotos = document.getElementById("switchFotosCasamento");
+        const labelStatus = document.getElementById("labelStatusFotosCasamento");
+        const subStatus = document.getElementById("subStatusFotosCasamento");
+        if (switchFotos) {
+            const liberado = !!cfg.fotos_casamento_liberadas;
+            switchFotos.checked = liberado;
+            if (labelStatus) labelStatus.textContent = liberado ? "Postagem Liberada no Site" : "Postagem Bloqueada";
+            if (subStatus) {
+                subStatus.textContent = liberado
+                    ? "Convidados podem enviar fotos na seção Dia do Casamento."
+                    : "Apenas os noivos podem postar fotos no momento.";
+            }
+        }
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && document.activeElement !== el) el.value = val ?? "";
+        };
+
+        setVal("historiaTitulo", cfg.historia_titulo || "Nossa História");
+        setVal("historiaSubtitulo", cfg.historia_subtitulo || "");
+        setVal("historiaTexto", cfg.historia_texto || "");
+
+        setVal("cfgWhatsapp", cfg.whatsapp_formatado || cfg.whatsapp_noivos || "");
+        setVal("cfgChavePix", cfg.chave_pix || "");
+        setVal("cfgLocalNome", cfg.local || "");
+        setVal("cfgEndereco", cfg.endereco || "");
+        setVal("cfgReferencia", cfg.referencia || "");
+        setVal("cfgMapsUrl", cfg.maps_url || "");
+        setVal("cfgWazeUrl", cfg.waze_url || "");
+        setVal("cfgMapsEmbed", cfg.maps_embed_base || "");
+
+        const prevWa = document.getElementById("previewWaMeLink");
+        if (prevWa && cfg.whatsapp_noivos) {
+            prevWa.textContent = `https://wa.me/${cfg.whatsapp_noivos}`;
+        }
+    }
+
     function renderizarTudo() {
         atualizarCards(estado.stats || {});
         renderizarConvidados();
         renderizarPresentes();
         renderizarPadrinhos();
+        renderizarFotos();
+        renderizarRecados();
+        renderizarConfiguracoes();
     }
 
     async function carregarDados(mostrarToast = false) {
@@ -288,6 +441,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btnAtualizarDados").addEventListener("click", () => carregarDados(true));
 
     document.getElementById("tbodyConvidados").addEventListener("click", async (event) => {
+        const btnValidar = event.target.closest(".btn-validar-conf");
+        if (btnValidar) {
+            const { confId } = btnValidar.dataset;
+            const { ok, data } = await apiJson(`/api/admin/confirmacoes/${confId}/validar`, "POST", {});
+            ok
+                ? aplicarResumo(data, data.validado ? "Confirmação marcada como conferida!" : "Confirmação marcada como pendente.")
+                : window.showToast(data.erro || "Erro ao validar confirmação.", "danger");
+            return;
+        }
+
         const btnAcomp = event.target.closest(".btn-del-acomp");
         if (btnAcomp) {
             const { confId, acompId, nome } = btnAcomp.dataset;
@@ -737,6 +900,278 @@ if (btnAddPresentesCasa) {
         }
     });
 }
+
+    // =========================================================
+    // Convidado Manual, Fotos & Nossa História, Recados e Configurações
+    // =========================================================
+    const modalConvidadoManualEl = document.getElementById("modalConvidadoManual");
+    const modalConvidadoManual = modalConvidadoManualEl ? new bootstrap.Modal(modalConvidadoManualEl) : null;
+    const formConvidadoManual = document.getElementById("formConvidadoManual");
+    const listaAcompManual = document.getElementById("listaAcompManual");
+    const erroConvidadoManual = document.getElementById("erroConvidadoManual");
+
+    function adicionarLinhaAcompManual() {
+        const div = document.createElement("div");
+        div.className = "row g-2 align-items-center acomp-manual-row p-2 rounded border bg-light";
+        div.innerHTML = `
+            <div class="col-md-4">
+                <input type="text" class="form-control form-control-sm wedding-input manual-acomp-nome" placeholder="Nome completo *" required>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select form-select-sm wedding-input manual-acomp-parentesco">
+                    <option value="Cônjuge/Parceiro(a)">Cônjuge/Parceiro(a)</option>
+                    <option value="Filho(a)">Filho(a)</option>
+                    <option value="Pai">Pai</option>
+                    <option value="Mãe">Mãe</option>
+                    <option value="Irmão">Irmão</option>
+                    <option value="Irmã">Irmã</option>
+                    <option value="Outro">Outro</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select form-select-sm wedding-input manual-acomp-faixa">
+                    <option value="Adulto">Adulto</option>
+                    <option value="Criança">Criança</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="number" min="0" max="17" class="form-control form-control-sm wedding-input manual-acomp-idade d-none" placeholder="Idade">
+            </div>
+            <div class="col-md-1 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger btn-rem-acomp-manual"><i class="bi bi-x-lg"></i></button>
+            </div>
+        `;
+        const selFaixa = div.querySelector(".manual-acomp-faixa");
+        const inpIdade = div.querySelector(".manual-acomp-idade");
+        selFaixa.addEventListener("change", () => {
+            const crianca = selFaixa.value === "Criança";
+            inpIdade.classList.toggle("d-none", !crianca);
+            if (!crianca) inpIdade.value = "";
+        });
+        div.querySelector(".btn-rem-acomp-manual").addEventListener("click", () => div.remove());
+        listaAcompManual.appendChild(div);
+    }
+
+    const btnNovoConvidadoManual = document.getElementById("btnNovoConvidadoManual");
+    if (btnNovoConvidadoManual && modalConvidadoManual) {
+        btnNovoConvidadoManual.addEventListener("click", () => {
+            formConvidadoManual.reset();
+            listaAcompManual.innerHTML = "";
+            erroConvidadoManual.classList.add("d-none");
+            modalConvidadoManual.show();
+        });
+        document.getElementById("btnAddAcompManual").addEventListener("click", adicionarLinhaAcompManual);
+
+        formConvidadoManual.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            erroConvidadoManual.classList.add("d-none");
+            const acompanhantes = [];
+            for (const row of listaAcompManual.querySelectorAll(".acomp-manual-row")) {
+                const nomeA = row.querySelector(".manual-acomp-nome").value.trim();
+                const faixaA = row.querySelector(".manual-acomp-faixa").value;
+                const idadeRaw = row.querySelector(".manual-acomp-idade").value.trim();
+                if (!nomeA) continue;
+                acompanhantes.push({
+                    nome: nomeA,
+                    parentesco: row.querySelector(".manual-acomp-parentesco").value,
+                    faixa_etaria: faixaA,
+                    idade: faixaA === "Criança" && idadeRaw !== "" ? Number(idadeRaw) : null,
+                });
+            }
+
+            const payload = {
+                nome: document.getElementById("manualNome").value.trim(),
+                telefone: document.getElementById("manualTelefone").value.trim(),
+                email: document.getElementById("manualEmail").value.trim(),
+                observacoes: document.getElementById("manualObs").value.trim(),
+                acompanhantes,
+                validado: true,
+            };
+
+            const btn = document.getElementById("btnSalvarConvidadoManual");
+            btn.disabled = true;
+            const { ok, data } = await apiJson("/api/admin/confirmacoes", "POST", payload);
+            btn.disabled = false;
+            if (!ok) return mostrarErro(erroConvidadoManual, data.erro || "Erro ao adicionar convidado.");
+            modalConvidadoManual.hide();
+            aplicarResumo(data, "Convidado adicionado com sucesso!");
+        });
+    }
+
+    // Switch liberar/bloquear fotos do dia do casamento
+    const switchFotosCasamento = document.getElementById("switchFotosCasamento");
+    if (switchFotosCasamento) {
+        switchFotosCasamento.addEventListener("change", async () => {
+            const liberado = switchFotosCasamento.checked;
+            const { ok, data } = await apiJson("/api/admin/configuracoes", "PUT", { fotos_casamento_liberadas: liberado });
+            if (!ok) {
+                switchFotosCasamento.checked = !liberado;
+                return window.showToast(data.erro || "Erro ao alterar configuração.", "danger");
+            }
+            aplicarResumo(data, liberado ? "Postagem de fotos do casamento LIBERADA!" : "Postagem de fotos do casamento BLOQUEADA.");
+        });
+    }
+
+    // Salvar Nossa História
+    const formHistoria = document.getElementById("formHistoriaCasal");
+    if (formHistoria) {
+        formHistoria.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("btnSalvarHistoria");
+            btn.disabled = true;
+            const { ok, data } = await apiJson("/api/admin/configuracoes", "PUT", {
+                historia_titulo: document.getElementById("historiaTitulo").value.trim(),
+                historia_subtitulo: document.getElementById("historiaSubtitulo").value.trim(),
+                historia_texto: document.getElementById("historiaTexto").value.trim(),
+            });
+            btn.disabled = false;
+            ok ? aplicarResumo(data, "Texto da Nossa História atualizado!") : window.showToast(data.erro || "Erro ao salvar história.", "danger");
+        });
+    }
+
+    // Filtro e CRUD de Fotos
+    document.querySelectorAll(".filtro-adm-foto").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".filtro-adm-foto").forEach((b) => {
+                b.classList.remove("active", "btn-gold");
+                b.classList.add("btn-outline-gold");
+            });
+            btn.classList.add("active", "btn-gold");
+            btn.classList.remove("btn-outline-gold");
+            filtroCategoriaFoto = btn.dataset.cat;
+            renderizarFotos();
+        });
+    });
+
+    const modalFotoEl = document.getElementById("modalCrudFoto");
+    const modalFoto = modalFotoEl ? new bootstrap.Modal(modalFotoEl) : null;
+    const formCrudFoto = document.getElementById("formCrudFoto");
+    const fotoArquivo = document.getElementById("fotoArquivo");
+    const fotoImagemUrl = document.getElementById("fotoImagemUrl");
+    const statusUploadFoto = document.getElementById("statusUploadFoto");
+    const erroCrudFoto = document.getElementById("erroCrudFoto");
+
+    const btnNovaFoto = document.getElementById("btnNovaFoto");
+    if (btnNovaFoto && modalFoto) {
+        btnNovaFoto.addEventListener("click", () => {
+            formCrudFoto.reset();
+            statusUploadFoto.textContent = "";
+            erroCrudFoto.classList.add("d-none");
+            modalFoto.show();
+        });
+
+        fotoArquivo.addEventListener("change", async () => {
+            const file = fotoArquivo.files[0];
+            if (!file) return;
+            statusUploadFoto.textContent = "Enviando foto...";
+            statusUploadFoto.className = "text-muted d-block mt-1 small";
+            try {
+                const preparado = await prepararImagem(file);
+                const fd = new FormData();
+                fd.append("imagem", preparado, preparado.name || "foto.jpg");
+                const { ok, data } = await api("/api/admin/fotos/upload", { method: "POST", body: fd });
+                if (!ok) throw new Error(data.erro || "Falha no upload.");
+                fotoImagemUrl.value = data.url;
+                statusUploadFoto.textContent = "Foto enviada! Clique em Salvar Foto.";
+                statusUploadFoto.className = "text-success d-block mt-1 small";
+            } catch (err) {
+                statusUploadFoto.textContent = err.message;
+                statusUploadFoto.className = "text-danger d-block mt-1 small";
+            }
+        });
+
+        formCrudFoto.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            erroCrudFoto.classList.add("d-none");
+            const url = fotoImagemUrl.value.trim();
+            if (!url) return mostrarErro(erroCrudFoto, "Selecione um arquivo de foto ou cole o endereço da imagem.");
+            const btn = document.getElementById("btnSalvarFoto");
+            btn.disabled = true;
+            const { ok, data } = await apiJson("/api/admin/fotos", "POST", {
+                categoria: document.getElementById("fotoCategoria").value,
+                imagem_url: url,
+                legenda: document.getElementById("fotoLegenda").value.trim(),
+            });
+            btn.disabled = false;
+            if (!ok) return mostrarErro(erroCrudFoto, data.erro || "Erro ao salvar foto.");
+            modalFoto.hide();
+            aplicarResumo(data, "Foto adicionada à galeria!");
+        });
+    }
+
+    const gridAdminFotos = document.getElementById("gridAdminFotos");
+    if (gridAdminFotos) {
+        gridAdminFotos.addEventListener("click", async (e) => {
+            const btn = e.target.closest(".btn-excluir-foto");
+            if (!btn) return;
+            if (!confirm("Deseja excluir esta foto da galeria?")) return;
+            const { ok, data } = await api(`/api/admin/fotos/${btn.dataset.id}`, { method: "DELETE" });
+            ok ? aplicarResumo(data, "Foto excluída.") : window.showToast(data.erro || "Erro ao excluir foto.", "danger");
+        });
+    }
+
+    // Recados (apenas Arquivar, Voltar ao Mural ou Excluir — sem edição)
+    const tbodyRecados = document.getElementById("tbodyRecados");
+    if (tbodyRecados) {
+        tbodyRecados.addEventListener("click", async (e) => {
+            const btnStatus = e.target.closest(".btn-status-recado");
+            if (btnStatus) {
+                const { id, status } = btnStatus.dataset;
+                const { ok, data } = await apiJson(`/api/admin/recados/${id}/status`, "POST", { status });
+                ok
+                    ? aplicarResumo(data, status === "arquivado" ? "Recado arquivado." : "Recado restaurado ao mural!")
+                    : window.showToast(data.erro || "Erro ao atualizar recado.", "danger");
+                return;
+            }
+            const btnDel = e.target.closest(".btn-excluir-recado");
+            if (btnDel) {
+                if (!confirm(`Excluir permanentemente o recado de "${btnDel.dataset.nome}"?`)) return;
+                const { ok, data } = await api(`/api/admin/recados/${btnDel.dataset.id}`, { method: "DELETE" });
+                ok ? aplicarResumo(data, "Recado excluído.") : window.showToast(data.erro || "Erro ao excluir recado.", "danger");
+            }
+        });
+    }
+
+    // Configurações de WhatsApp e Localização
+    const cfgWhatsappInput = document.getElementById("cfgWhatsapp");
+    if (cfgWhatsappInput) {
+        cfgWhatsappInput.addEventListener("input", () => {
+            let dig = cfgWhatsappInput.value.replace(/\D/g, "");
+            if (dig.startsWith("55") && (dig.length === 12 || dig.length === 13)) {
+                dig = dig.slice(2);
+            }
+            const wa = dig.length >= 10 ? `55${dig.slice(0, 11)}` : dig;
+            const prev = document.getElementById("previewWaMeLink");
+            if (prev) prev.textContent = `https://wa.me/${wa}`;
+        });
+    }
+
+    const formConfig = document.getElementById("formConfigCasamento");
+    if (formConfig) {
+        formConfig.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const erroCfg = document.getElementById("erroConfigCasamento");
+            erroCfg.classList.add("d-none");
+            const btn = document.getElementById("btnSalvarConfig");
+            btn.disabled = true;
+
+            const payload = {
+                whatsapp_noivos: document.getElementById("cfgWhatsapp").value.trim(),
+                chave_pix: document.getElementById("cfgChavePix").value.trim(),
+                local: document.getElementById("cfgLocalNome").value.trim(),
+                endereco: document.getElementById("cfgEndereco").value.trim(),
+                referencia: document.getElementById("cfgReferencia").value.trim(),
+                maps_url: document.getElementById("cfgMapsUrl").value.trim(),
+                waze_url: document.getElementById("cfgWazeUrl").value.trim(),
+                maps_embed_url: document.getElementById("cfgMapsEmbed").value.trim(),
+            };
+
+            const { ok, data } = await apiJson("/api/admin/configuracoes", "PUT", payload);
+            btn.disabled = false;
+            if (!ok) return mostrarErro(erroCfg, data.erro || "Erro ao salvar configurações.");
+            aplicarResumo(data, "Configurações de WhatsApp e Localização salvas!");
+        });
+    }
 
     // Renderização inicial
     carregarDados(false);

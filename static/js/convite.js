@@ -74,6 +74,13 @@ function configurarConfirmacaoLeitura() {
             document.getElementById("btnAbrirMaps").href = data.maps_url || "#";
             document.getElementById("btnAbrirWaze").href = data.waze_url || "#";
 
+            const boxMapa = document.getElementById("boxMapaEmbed");
+            const iframeMapa = document.getElementById("iframeMapaEvento");
+            if (boxMapa && iframeMapa && data.maps_embed_url) {
+                iframeMapa.src = data.maps_embed_url;
+                boxMapa.classList.remove("d-none");
+            }
+
             const heroLocal = document.getElementById("heroLocalTexto");
             if (heroLocal && data.local) {
                 heroLocal.textContent = data.local;

@@ -23,9 +23,11 @@ dados.json
 app_antigo.py
 legado/
 
-# Uploads locais de imagens (mantém apenas a pasta com .gitkeep)
+# Uploads locais de imagens (mantém apenas as pastas com .gitkeep)
 static/uploads/presentes/*
 !static/uploads/presentes/.gitkeep
+static/uploads/fotos/*
+!static/uploads/fotos/.gitkeep
 
 # IDE / Sistema Operacional
 .vscode/

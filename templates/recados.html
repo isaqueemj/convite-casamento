@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Mural de Recados | {{ config_casamento.noivos }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center mb-4">
+            <div class="col-lg-8 text-center">
+                <span class="step-badge">Com Carinho</span>
+                <h1 class="section-title mt-2 mb-2">Mural de Recados para os Noivos</h1>
+                <p class="text-muted mb-0">
+                    Deixe uma frase especial, um voto de felicidade ou uma lembrança carinhosa para {{ config_casamento.noivos }}.
+                </p>
+            </div>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <!-- Formulário de Novo Recado -->
+            <div class="col-lg-5">
+                <div class="wedding-card p-4">
+                    <h4 class="section-title fs-4 mb-3"><i class="bi bi-envelope-heart text-gold me-2"></i>Escrever um Recado</h4>
+
+                    <form id="formRecado" novalidate>
+                        {% if nomes_sistema %}
+                        <div class="mb-3">
+                            <label for="selectNomeSistema" class="form-label small text-muted mb-1">
+                                Já confirmou presença ou é padrinho? Selecione seu nome na lista (ou digite abaixo):
+                            </label>
+                            <select id="selectNomeSistema" class="form-select form-select-sm wedding-input">
+                                <option value="">— Escolher meu nome da lista de convidados —</option>
+                                {% for n in nomes_sistema %}
+                                <option value="{{ n }}" {% if nome_sugerido and nome_sugerido.lower() == n.lower() %}selected{% endif %}>{{ n }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="nomeRecado" class="form-label fw-medium">Seu Nome <span class="text-danger">*</span></label>
+                            <input
+                                type="text"
+                                class="form-control wedding-input"
+                                id="nomeRecado"
+                                placeholder="Digite seu nome ou selecione acima"
+                                maxlength="100"
+                                value="{{ nome_sugerido }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="mensagemRecado" class="form-label fw-medium">Sua Frase / Mensagem para os Noivos <span class="text-danger">*</span></label>
+                            <textarea
+                                class="form-control wedding-input"
+                                id="mensagemRecado"
+                                rows="4"
+                                maxlength="500"
+                                placeholder="Escreva aqui sua mensagem de carinho para {{ config_casamento.noivos }}..."
+                                required
+                            ></textarea>
+                            <div class="form-text text-end"><span id="contadorRecado">0</span>/500</div>
+                        </div>
+
+                        <div id="erroRecado" class="alert alert-danger d-none py-2 small"></div>
+
+                        <button type="submit" class="btn btn-gold w-100 py-2" id="btnEnviarRecado">
+                            <i class="bi bi-heart-fill me-1"></i>Publicar Recado no Mural
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Lista de Recados Publicados -->
+            <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="section-title fs-4 mb-0"><i class="bi bi-chat-quote text-gold me-2"></i>Mensagens Recebidas</h4>
+                    <span class="badge bg-light text-dark border" id="badgeTotalRecados">{{ recados | length }} recado(s)</span>
+                </div>
+
+                <div class="d-flex flex-column gap-3" id="listaRecadosMural">
+                    {% for r in recados %}
+                    <div class="wedding-card p-3 p-md-4 recado-card">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="text-dark"><i class="bi bi-heart-fill text-gold me-1 small"></i>{{ r.nome }}</strong>
+                            <small class="text-muted">{{ r.criado_em }}</small>
+                        </div>
+                        <p class="mb-0 text-muted fst-italic">"{{ r.mensagem }}"</p>
+                    </div>
+                    {% else %}
+                    <div class="wedding-card p-4 text-center text-muted" id="recadosVazio">
+                        <i class="bi bi-chat-heart fs-2 text-gold d-block mb-2"></i>
+                        Ainda não há recados publicados. Seja o primeiro a deixar uma mensagem de carinho para os noivos!
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const selectNome = document.getElementById("selectNomeSistema");
+    const inputNome = document.getElementById("nomeRecado");
+    const textarea = document.getElementById("mensagemRecado");
+    const contador = document.getElementById("contadorRecado");
+    const form = document.getElementById("formRecado");
+    const erroEl = document.getElementById("erroRecado");
+    const lista = document.getElementById("listaRecadosMural");
+    const badgeTotal = document.getElementById("badgeTotalRecados");
+
+    if (selectNome) {
+        selectNome.addEventListener("change", () => {
+            if (selectNome.value) {
+                inputNome.value = selectNome.value;
+            }
+        });
+    }
+
+    textarea.addEventListener("input", () => {
+        contador.textContent = textarea.value.length;
+    });
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        erroEl.classList.add("d-none");
+
+        const nome = inputNome.value.trim();
+        const mensagem = textarea.value.trim();
+
+        if (nome.length < 2) {
+            erroEl.textContent = "Informe seu nome (ou escolha na lista acima).";
+            erroEl.classList.remove("d-none");
+            inputNome.focus();
+            return;
+        }
+        if (mensagem.length < 3) {
+            erroEl.textContent = "Escreva uma frase de carinho para os noivos.";
+            erroEl.classList.remove("d-none");
+            textarea.focus();
+            return;
+        }
+
+        const btn = document.getElementById("btnEnviarRecado");
+        btn.disabled = true;
+
+        try {
+            const resp = await fetch("/api/recados", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nome, mensagem }),
+            });
+            const data = await window.lerJsonSeguro(resp);
+            if (!resp.ok) throw new Error(data.erro || "Erro ao enviar recado.");
+
+            const vazio = document.getElementById("recadosVazio");
+            if (vazio) vazio.remove();
+
+            const card = document.createElement("div");
+            card.className = "wedding-card p-3 p-md-4 recado-card";
+            card.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong class="text-dark"><i class="bi bi-heart-fill text-gold me-1 small"></i><span class="recado-autor"></span></strong>
+                    <small class="text-muted">agora</small>
+                </div>
+                <p class="mb-0 text-muted fst-italic recado-msg"></p>
+            `;
+            card.querySelector(".recado-autor").textContent = data.recado.nome;
+            card.querySelector(".recado-msg").textContent = `"${data.recado.mensagem}"`;
+            lista.prepend(card);
+
+            const totalAtual = lista.querySelectorAll(".recado-card").length;
+            if (badgeTotal) badgeTotal.textContent = `${totalAtual} recado(s)`;
+
+            textarea.value = "";
+            contador.textContent = "0";
+            window.showToast("Seu recado foi publicado com carinho!", "success");
+        } catch (err) {
+            erroEl.textContent = err.message;
+            erroEl.classList.remove("d-none");
+        } finally {
+            btn.disabled = false;
+        }
+    });
+});
+</script>
+{% endblock %}

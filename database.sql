@@ -6,11 +6,7 @@
 --
 -- Colunas adicionadas depois da primeira versão são criadas
 -- automaticamente em bancos antigos por app.py -> init_db()
--- (telefone_digitos, atualizado_em, cliques_loja, idade).
---
--- A carga inicial de presentes é feita UMA única vez pelo
--- app.py (flag 'seed_v1' na tabela app_meta), para que
--- presentes excluídos no painel não reapareçam ao reiniciar.
+-- (telefone_digitos, atualizado_em, validado, cliques_loja, idade).
 -- =========================================================
 
 CREATE TABLE IF NOT EXISTS app_meta (
@@ -26,6 +22,7 @@ CREATE TABLE IF NOT EXISTS confirmacoes (
     email TEXT DEFAULT '',
     observacoes TEXT DEFAULT '',
     leitura_confirmada INTEGER DEFAULT 1,
+    validado INTEGER NOT NULL DEFAULT 0,          -- 1 quando conferido/validado pelos noivos no painel ADM
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT NOT NULL DEFAULT ''
 );
@@ -74,4 +71,21 @@ CREATE TABLE IF NOT EXISTS padrinhos_mensagens (
     mensagem TEXT NOT NULL,
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (padrinho_id) REFERENCES padrinhos(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS fotos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    categoria TEXT NOT NULL DEFAULT 'casal',      -- 'casal' ou 'casamento' (dia do casamento)
+    imagem_url TEXT NOT NULL,                     -- /static/uploads/fotos/<uuid>.<ext> ou https://...
+    legenda TEXT NOT NULL DEFAULT '',
+    autor TEXT NOT NULL DEFAULT 'Noivos',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS recados (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    mensagem TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ativo',         -- 'ativo' ou 'arquivado' (no ADM: só arquivar/restaurar/excluir, sem edição)
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
 );

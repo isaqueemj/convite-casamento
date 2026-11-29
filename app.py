@@ -71,8 +71,11 @@ DB_PATH = os.environ.get("DATABASE_PATH") or os.path.join(BASE_DIR, "casamento.d
 SCHEMA_PATH = os.path.join(BASE_DIR, "database.sql")
 UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or os.path.join(BASE_DIR, "static", "uploads", "presentes")
 UPLOAD_URL_PREFIX = "/static/uploads/presentes/"
+FOTOS_UPLOAD_FOLDER = os.environ.get("FOTOS_UPLOAD_FOLDER") or os.path.join(BASE_DIR, "static", "uploads", "fotos")
+FOTOS_URL_PREFIX = "/static/uploads/fotos/"
 FALLBACK_IMG_URL = "/static/img/presente-padrao.svg"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(FOTOS_UPLOAD_FOLDER, exist_ok=True)
 
 MAX_UPLOAD_MB = 8
 
@@ -100,9 +103,9 @@ ADMIN_PASSWORD_HASH = _admin_hash_env or generate_password_hash(_admin_senha_env
 ADMIN_USANDO_SENHA_PADRAO = not _admin_hash_env and _admin_senha_env == SENHA_ADMIN_PADRAO
 
 # =========================================================
-# CONFIGURAÇÕES DO CASAMENTO (LIDAS DO .env)
+# CONFIGURAÇÕES DO CASAMENTO (LIDAS DO .env + PAINEL ADM)
 # =========================================================
-CONFIG_CASAMENTO = {
+DEFAULT_CONFIG_CASAMENTO = {
     "noivos": os.environ.get("NOIVOS", "Noivo & Noiva"),
     "data_exibicao": os.environ.get("DATA_EXIBICAO", "8 de Maio de 2027"),
     "horario_exibicao": os.environ.get("HORARIO_EXIBICAO", "17h00"),
@@ -112,9 +115,37 @@ CONFIG_CASAMENTO = {
     "referencia": os.environ.get("REFERENCIA_CASAMENTO", "Estacionamento no local."),
     "maps_url": os.environ.get("MAPS_URL", "https://maps.google.com"),
     "waze_url": os.environ.get("WAZE_URL", "https://waze.com/ul"),
+    "maps_embed_url": os.environ.get("MAPS_EMBED_URL", ""),
     "chave_pix": os.environ.get("CHAVE_PIX", "pix@exemplo.com"),
     "whatsapp_noivos": os.environ.get("WHATSAPP_NOIVOS", "5500900000000"),
+    "fotos_casamento_liberadas": False,
+    "historia_titulo": "Nossa História",
+    "historia_subtitulo": "Como nossos caminhos se cruzaram e nos trouxeram até o altar",
+    "historia_texto": (
+        "Cada grande história de amor começa nos detalhes. Desde o primeiro olhar e as primeiras conversas, "
+        "descobrimos um no outro a parceria, a leveza e a certeza de que queríamos construir uma vida inteira juntos.\n\n"
+        "Entre sorrisos, sonhos compartilhados e o carinho de nossas famílias e amigos, chegou o momento de celebrar "
+        "o nosso 'sim' diante de Deus e de todos que fazem parte da nossa caminhada."
+    ),
 }
+CONFIG_CASAMENTO = dict(DEFAULT_CONFIG_CASAMENTO)
+CONFIG_META_KEYS = (
+    "noivos",
+    "data_exibicao",
+    "horario_exibicao",
+    "local",
+    "endereco",
+    "referencia",
+    "maps_url",
+    "waze_url",
+    "maps_embed_url",
+    "chave_pix",
+    "whatsapp_noivos",
+    "fotos_casamento_liberadas",
+    "historia_titulo",
+    "historia_subtitulo",
+    "historia_texto",
+)
 
 MANUAL_PADRINHOS = {
     "paleta": [
@@ -207,6 +238,35 @@ def normalizar_telefone(valor):
     return digitos, formatado
 
 
+def normalizar_whatsapp_destino(valor):
+    """
+    Garante um número de WhatsApp brasileiro válido no padrão internacional
+    exigido pelo https://wa.me/55DDDNUMERO (apenas dígitos, sem +, espaços,
+    parênteses ou traços). Retorna (wa_digits, telefone_formatado).
+    """
+    digitos, formatado = normalizar_telefone(valor)
+    return "55" + digitos, formatado
+
+
+def extrair_maps_embed_url(valor, endereco="", local=""):
+    """
+    Aceita um código <iframe src="..."> colado do Google Maps, uma URL embed
+    direta ou gera automaticamente a URL de incorporação a partir do endereço.
+    """
+    bruto = (valor or "").strip()
+    if bruto:
+        m = re.search(r'src=["\']([^"\']+)["\']', bruto, re.I)
+        if m:
+            bruto = m.group(1).strip()
+        if re.match(r"^https://(www\.)?google\.[a-z.]+/maps", bruto, re.I) or "maps.google." in bruto.lower():
+            if "/embed" in bruto or "output=embed" in bruto:
+                return bruto
+    consulta = ", ".join(p for p in (local.strip(), endereco.strip()) if p and p != "Endereço informado no convite")
+    if consulta:
+        return f"https://maps.google.com/maps?q={quote(consulta)}&t=&z=16&ie=UTF8&iwloc=&output=embed"
+    return ""
+
+
 def validar_email(valor):
     email = limpar_texto(valor, 200).lower()
     if not email:
@@ -296,13 +356,16 @@ def normalizar_link_loja(valor):
 
 
 def caminho_upload_local(url):
-    """Converte '/static/uploads/presentes/<arquivo>' no caminho do disco (ou None)."""
-    if not url or not url.startswith(UPLOAD_URL_PREFIX):
+    """Converte '/static/uploads/(presentes|fotos)/<arquivo>' no caminho do disco (ou None)."""
+    if not url:
         return None
-    nome = url[len(UPLOAD_URL_PREFIX):].split("?", 1)[0]
-    if not RE_ARQUIVO_UPLOAD.match(nome):
-        return None
-    return os.path.join(UPLOAD_FOLDER, nome)
+    for prefixo, pasta in ((UPLOAD_URL_PREFIX, UPLOAD_FOLDER), (FOTOS_URL_PREFIX, FOTOS_UPLOAD_FOLDER)):
+        if url.startswith(prefixo):
+            nome = url[len(prefixo):].split("?", 1)[0]
+            if not RE_ARQUIVO_UPLOAD.match(nome):
+                return None
+            return os.path.join(pasta, nome)
+    return None
 
 
 def normalizar_imagem_url(valor):
@@ -359,12 +422,13 @@ def detectar_tipo_imagem(cabecalho):
 
 
 def remover_upload_se_orfao(conn, url):
-    """Apaga o arquivo local da imagem se nenhum presente o utiliza mais."""
+    """Apaga o arquivo local da imagem se nenhum presente ou foto da galeria o utiliza mais."""
     caminho = caminho_upload_local(url)
     if not caminho or not os.path.isfile(caminho):
         return
-    em_uso = conn.execute("SELECT 1 FROM presentes WHERE imagem_url = ? LIMIT 1", (url,)).fetchone()
-    if not em_uso:
+    em_uso_pres = conn.execute("SELECT 1 FROM presentes WHERE imagem_url = ? LIMIT 1", (url,)).fetchone()
+    em_uso_foto = conn.execute("SELECT 1 FROM fotos WHERE imagem_url = ? LIMIT 1", (url,)).fetchone()
+    if not em_uso_pres and not em_uso_foto:
         try:
             os.remove(caminho)
         except OSError:
@@ -431,6 +495,58 @@ SEED_PRESENTES = [
 ]
 
 
+def carregar_config_casamento(conn=None):
+    """Carrega CONFIG_CASAMENTO combinando padrões do .env com alterações salvas no painel ADM."""
+    cfg = dict(DEFAULT_CONFIG_CASAMENTO)
+    fechar = False
+    if conn is None:
+        conn = get_db()
+        fechar = True
+    try:
+        rows = conn.execute("SELECT chave, valor FROM app_meta WHERE chave LIKE 'cfg_%'").fetchall()
+        for r in rows:
+            k = r["chave"][4:]
+            if k in CONFIG_META_KEYS:
+                if k == "fotos_casamento_liberadas":
+                    cfg[k] = r["valor"] == "1"
+                else:
+                    cfg[k] = r["valor"]
+    finally:
+        if fechar:
+            conn.close()
+
+    # Normaliza sempre o WhatsApp de destino para 55 + DDD + número (apenas dígitos)
+    try:
+        wa_digits, wa_fmt = normalizar_whatsapp_destino(cfg.get("whatsapp_noivos"))
+        cfg["whatsapp_noivos"] = wa_digits
+        cfg["whatsapp_formatado"] = wa_fmt
+    except ErroValidacao:
+        apenas_digitos = re.sub(r"\D", "", str(cfg.get("whatsapp_noivos") or ""))
+        if len(apenas_digitos) in (10, 11) and not apenas_digitos.startswith("55"):
+            apenas_digitos = "55" + apenas_digitos
+        cfg["whatsapp_noivos"] = apenas_digitos
+        cfg["whatsapp_formatado"] = apenas_digitos
+
+    cfg["maps_embed_base"] = cfg.get("maps_embed_url") or ""
+    cfg["maps_embed_url"] = extrair_maps_embed_url(
+        cfg.get("maps_embed_url"), cfg.get("endereco", ""), cfg.get("local", "")
+    )
+    CONFIG_CASAMENTO.clear()
+    CONFIG_CASAMENTO.update(cfg)
+    return CONFIG_CASAMENTO
+
+
+def salvar_config_casamento(conn, novos_dados):
+    for k, v in novos_dados.items():
+        if k not in CONFIG_META_KEYS:
+            continue
+        val_str = ("1" if v else "0") if k == "fotos_casamento_liberadas" else str(v or "").strip()
+        conn.execute(
+            "INSERT INTO app_meta (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor",
+            (f"cfg_{k}", val_str),
+        )
+
+
 def init_db():
     with conexao() as conn:
         if os.path.exists(SCHEMA_PATH):
@@ -441,6 +557,7 @@ def init_db():
         _garantir_coluna(conn, "acompanhantes", "idade", "INTEGER DEFAULT NULL")
         _garantir_coluna(conn, "confirmacoes", "telefone_digitos", "TEXT NOT NULL DEFAULT ''")
         _garantir_coluna(conn, "confirmacoes", "atualizado_em", "TEXT NOT NULL DEFAULT ''")
+        _garantir_coluna(conn, "confirmacoes", "validado", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "presentes", "cliques_loja", "INTEGER NOT NULL DEFAULT 0")
 
         for row in conn.execute("SELECT id, telefone FROM confirmacoes WHERE telefone_digitos = ''").fetchall():
@@ -452,6 +569,8 @@ def init_db():
 
         conn.execute("CREATE INDEX IF NOT EXISTS ix_confirmacoes_telefone ON confirmacoes(telefone_digitos)")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_acompanhantes_confirmacao ON acompanhantes(confirmacao_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_fotos_categoria ON fotos(categoria)")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_recados_status ON recados(status)")
         try:
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_padrinhos_usuario_nocase ON padrinhos(usuario COLLATE NOCASE)")
         except sqlite3.IntegrityError:
@@ -469,6 +588,7 @@ def init_db():
             conn.execute("INSERT INTO app_meta (chave, valor) VALUES ('seed_v1', ?)", (datetime.now().isoformat(),))
 
         limpar_uploads_orfaos(conn)
+        carregar_config_casamento(conn)
 
 
 def avisos_seguranca():
@@ -527,6 +647,7 @@ def moeda_brl(valor):
 
 @app.context_processor
 def inject_globals():
+    carregar_config_casamento()
     return {
         "config_casamento": CONFIG_CASAMENTO,
         "local_liberado": bool(session.get("local_liberado", False)),
@@ -609,12 +730,31 @@ def buscar_confirmacao_por_telefone(conn, digitos):
     ).fetchone()
 
 
+def preparar_foto(row):
+    item = dict(row)
+    item["imagem_src"] = resolver_imagem_exibicao(item.get("imagem_url"))
+    return item
+
+
 def montar_resumo_admin():
     with conexao() as conn:
+        cfg = dict(carregar_config_casamento(conn))
         confirmacoes = conn.execute("SELECT * FROM confirmacoes ORDER BY id DESC").fetchall()
         acompanhantes = conn.execute("SELECT * FROM acompanhantes ORDER BY id ASC").fetchall()
         presentes = [preparar_presente(r) for r in conn.execute("SELECT * FROM presentes ORDER BY id DESC").fetchall()]
         padrinhos_rows = conn.execute("SELECT * FROM padrinhos ORDER BY nome COLLATE NOCASE ASC").fetchall()
+        fotos_rows = [
+            preparar_foto(r)
+            for r in conn.execute(
+                "SELECT id, categoria, imagem_url, legenda, autor, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM fotos ORDER BY id DESC"
+            ).fetchall()
+        ]
+        recados_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, nome, mensagem, status, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM recados ORDER BY id DESC"
+            ).fetchall()
+        ]
 
     acomp_por_conf = {}
     for a in acompanhantes:
@@ -626,12 +766,32 @@ def montar_resumo_admin():
             contagem_telefone[c["telefone_digitos"]] += 1
 
     pessoas = []
+    confirmacoes_lista = []
     total_adultos = 0
     total_criancas = 0
+    total_validados = 0
 
     for c in confirmacoes:
         total_adultos += 1
         duplicado = contagem_telefone.get(c["telefone_digitos"], 0) > 1
+        validado = bool(c["validado"])
+        if validado:
+            total_validados += 1
+        acomps_deste = acomp_por_conf.get(c["id"], [])
+        confirmacoes_lista.append(
+            {
+                "id": c["id"],
+                "nome": c["nome"],
+                "telefone": c["telefone"],
+                "email": c["email"],
+                "observacoes": c["observacoes"],
+                "validado": validado,
+                "duplicado": duplicado,
+                "confirmado_em": c["criado_em"],
+                "atualizado_em": c["atualizado_em"],
+                "acompanhantes": acomps_deste,
+            }
+        )
         pessoas.append(
             {
                 "registro_id": c["id"],
@@ -646,11 +806,12 @@ def montar_resumo_admin():
                 "email": c["email"],
                 "observacoes": c["observacoes"],
                 "duplicado": duplicado,
+                "validado": validado,
                 "confirmado_em": c["criado_em"],
                 "atualizado_em": c["atualizado_em"],
             }
         )
-        for a in acomp_por_conf.get(c["id"], []):
+        for a in acomps_deste:
             if a["faixa_etaria"] == "Criança":
                 total_criancas += 1
             else:
@@ -669,6 +830,7 @@ def montar_resumo_admin():
                     "email": c["email"],
                     "observacoes": c["observacoes"],
                     "duplicado": duplicado,
+                    "validado": validado,
                     "confirmado_em": c["criado_em"],
                     "atualizado_em": c["atualizado_em"],
                 }
@@ -695,19 +857,33 @@ def montar_resumo_admin():
 
     disp = sum(1 for item in presentes if item["status"] == "disponivel")
     esc = len(presentes) - disp
+    fotos_casal = [f for f in fotos_rows if f["categoria"] == "casal"]
+    fotos_casamento = [f for f in fotos_rows if f["categoria"] == "casamento"]
+    recados_ativos = sum(1 for r in recados_rows if r["status"] == "ativo")
+    recados_arquivados = len(recados_rows) - recados_ativos
 
     return {
         "stats": {
             "total_pessoas": len(pessoas),
             "total_adultos": total_adultos,
             "total_criancas": total_criancas,
+            "total_confirmacoes": len(confirmacoes_lista),
+            "confirmacoes_validadas": total_validados,
             "presentes_disponiveis": disp,
             "presentes_escolhidos": esc,
             "confirmacoes_duplicadas": sum(1 for v in contagem_telefone.values() if v > 1),
+            "total_fotos_casal": len(fotos_casal),
+            "total_fotos_casamento": len(fotos_casamento),
+            "recados_ativos": recados_ativos,
+            "recados_arquivados": recados_arquivados,
         },
+        "config": cfg,
         "pessoas": pessoas,
+        "confirmacoes": confirmacoes_lista,
         "presentes": presentes,
         "padrinhos": padrinhos,
+        "fotos": fotos_rows,
+        "recados": recados_rows,
     }
 
 
@@ -727,6 +903,7 @@ def index():
 
 @app.route("/api/confirmar-leitura", methods=["POST"])
 def api_confirmar_leitura():
+    carregar_config_casamento()
     session["local_liberado"] = True
     return jsonify(
         {
@@ -736,6 +913,7 @@ def api_confirmar_leitura():
             "referencia": CONFIG_CASAMENTO["referencia"],
             "maps_url": CONFIG_CASAMENTO["maps_url"],
             "waze_url": CONFIG_CASAMENTO["waze_url"],
+            "maps_embed_url": CONFIG_CASAMENTO.get("maps_embed_url", ""),
         }
     )
 
@@ -835,6 +1013,7 @@ def api_confirmar():
     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     with conexao() as conn:
+        cfg = carregar_config_casamento(conn)
         existente = buscar_confirmacao_por_telefone(conn, convidado["telefone_digitos"])
         if existente:
             conf_id = existente["id"]
@@ -859,7 +1038,7 @@ def api_confirmar():
 
     titulo = "Atualizo minha confirmação" if existente else "Confirmo minha presença"
     linhas = [
-        f"Olá! {titulo} no casamento de {CONFIG_CASAMENTO['noivos']}!",
+        f"Olá! {titulo} no casamento de {cfg['noivos']}!",
         f"Titular: {convidado['nome']} ({convidado['telefone']})",
     ]
     if acompanhantes:
@@ -873,7 +1052,10 @@ def api_confirmar():
         linhas.append(f"Observações: {observacoes}")
 
     mensagem_wa = "\n".join(linhas)
-    whatsapp_url = f"https://wa.me/{CONFIG_CASAMENTO['whatsapp_noivos']}?text={quote(mensagem_wa)}"
+    wa_digits = re.sub(r"\D", "", str(cfg.get("whatsapp_noivos") or ""))
+    if len(wa_digits) in (10, 11) and not wa_digits.startswith("55"):
+        wa_digits = "55" + wa_digits
+    whatsapp_url = f"https://wa.me/{wa_digits}?text={quote(mensagem_wa)}"
 
     return jsonify(
         {
@@ -933,6 +1115,158 @@ def api_reservar_presente(presente_id):
         preparado = preparar_presente(item)
 
     return jsonify({"ok": True, "loja_url": preparado["loja_url"]})
+
+
+# =========================================================
+# NOSSA HISTÓRIA & GALERIA DE FOTOS (CASAL + DIA DO CASAMENTO)
+# =========================================================
+def _nome_convidado_sessao():
+    conv = session.get("convidado")
+    if isinstance(conv, dict) and conv.get("nome"):
+        return conv["nome"]
+    padrinho_id = session.get("padrinho_id")
+    if padrinho_id:
+        with conexao() as conn:
+            row = conn.execute("SELECT nome FROM padrinhos WHERE id = ?", (padrinho_id,)).fetchone()
+            if row:
+                return row["nome"]
+    return ""
+
+
+@app.route("/fotos")
+@app.route("/historia")
+def fotos():
+    with conexao() as conn:
+        cfg = carregar_config_casamento(conn)
+        rows = conn.execute(
+            "SELECT id, categoria, imagem_url, legenda, autor, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM fotos ORDER BY id DESC"
+        ).fetchall()
+    todas = [preparar_foto(r) for r in rows]
+    fotos_casal = [f for f in todas if f["categoria"] == "casal"]
+    fotos_casamento = [f for f in todas if f["categoria"] == "casamento"]
+    return render_template(
+        "fotos.html",
+        fotos_casal=fotos_casal,
+        fotos_casamento=fotos_casamento,
+        fotos_casamento_liberadas=bool(cfg.get("fotos_casamento_liberadas")),
+        nome_sugerido=_nome_convidado_sessao(),
+    )
+
+
+@app.route("/api/fotos/casamento", methods=["POST"])
+def api_postar_foto_casamento():
+    with conexao() as conn:
+        cfg = carregar_config_casamento(conn)
+        if not cfg.get("fotos_casamento_liberadas"):
+            return erro_json("A postagem de fotos do dia do casamento ainda não foi liberada pelos noivos.", 403)
+
+        autor_bruto = request.form.get("autor") or _nome_convidado_sessao() or ""
+        autor = validar_nome(autor_bruto, "Seu nome", min_len=2)
+        legenda = limpar_texto(request.form.get("legenda"), 200)
+
+        arquivo = request.files.get("imagem")
+        if not arquivo or not arquivo.filename:
+            return erro_json("Escolha uma foto para enviar.")
+
+        cabecalho = arquivo.stream.read(16)
+        arquivo.stream.seek(0)
+        tipo = detectar_tipo_imagem(cabecalho)
+        if tipo == "heic":
+            return erro_json("Fotos HEIC (iPhone) não abrem nos navegadores. Converta para JPG ou tire um print da foto.")
+        if not tipo:
+            return erro_json("Arquivo inválido. Envie uma imagem PNG, JPG, WEBP ou GIF.")
+
+        nome_arquivo = f"{uuid.uuid4().hex}.{tipo}"
+        caminho_completo = os.path.join(FOTOS_UPLOAD_FOLDER, nome_arquivo)
+        arquivo.save(caminho_completo)
+        if os.path.getsize(caminho_completo) == 0:
+            os.remove(caminho_completo)
+            return erro_json("O arquivo enviado está vazio.")
+
+        url = FOTOS_URL_PREFIX + nome_arquivo
+        cur = conn.execute(
+            "INSERT INTO fotos (categoria, imagem_url, legenda, autor) VALUES ('casamento', ?, ?, ?)",
+            (url, legenda, autor),
+        )
+        foto_id = cur.lastrowid
+
+    return jsonify(
+        {
+            "ok": True,
+            "foto": {
+                "id": foto_id,
+                "categoria": "casamento",
+                "imagem_url": url,
+                "imagem_src": url,
+                "legenda": legenda,
+                "autor": autor,
+                "criado_em": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            },
+        }
+    )
+
+
+# =========================================================
+# MURAL DE RECADOS COM CARINHO
+# =========================================================
+@app.route("/recados")
+@app.route("/mural")
+def recados():
+    with conexao() as conn:
+        lista_recados = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, nome, mensagem, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM recados WHERE status = 'ativo' ORDER BY id DESC"
+            ).fetchall()
+        ]
+        # Lista de nomes já cadastrados no sistema (confirmações + padrinhos) para o convidado selecionar se quiser
+        nomes_conf = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM confirmacoes ORDER BY nome COLLATE NOCASE ASC").fetchall()]
+        nomes_acomp = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM acompanhantes ORDER BY nome COLLATE NOCASE ASC").fetchall()]
+        nomes_pad = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM padrinhos ORDER BY nome COLLATE NOCASE ASC").fetchall()]
+
+    nomes_sistema = []
+    vistos = set()
+    for n in nomes_conf + nomes_pad + nomes_acomp:
+        chave = (n or "").strip().lower()
+        if chave and chave not in vistos and chave != "padrinho exemplo":
+            vistos.add(chave)
+            nomes_sistema.append(n.strip())
+
+    return render_template(
+        "recados.html",
+        recados=lista_recados,
+        nomes_sistema=nomes_sistema,
+        nome_sugerido=_nome_convidado_sessao(),
+    )
+
+
+@app.route("/api/recados", methods=["POST"])
+def api_criar_recado():
+    dados = request.get_json(silent=True) or {}
+    nome_bruto = dados.get("nome") or _nome_convidado_sessao() or ""
+    nome = validar_nome(nome_bruto, "Seu nome", min_len=2)
+    mensagem = limpar_texto_longo(dados.get("mensagem"), 500)
+    if len(mensagem) < 3:
+        return erro_json("Escreva uma frase ou mensagem de carinho para os noivos (mínimo 3 caracteres).")
+
+    with conexao() as conn:
+        cur = conn.execute(
+            "INSERT INTO recados (nome, mensagem, status) VALUES (?, ?, 'ativo')",
+            (nome, mensagem),
+        )
+        recado_id = cur.lastrowid
+
+    return jsonify(
+        {
+            "ok": True,
+            "recado": {
+                "id": recado_id,
+                "nome": nome,
+                "mensagem": mensagem,
+                "criado_em": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            },
+        }
+    )
 
 
 # =========================================================
@@ -1391,6 +1725,220 @@ def api_admin_excluir_padrinho(padrinho_id):
         cur = conn.execute("DELETE FROM padrinhos WHERE id = ?", (padrinho_id,))
         if cur.rowcount == 0:
             return erro_json("Padrinho não encontrado.", 404)
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+# =========================================================
+# ROTAS ADM: CONFIGURAÇÕES (WHATSAPP, LOCALIZAÇÃO, HISTÓRIA),
+# CONFIRMAÇÕES (VALIDAÇÃO + CADASTRO MANUAL), FOTOS E RECADOS
+# =========================================================
+@app.route("/api/admin/configuracoes", methods=["PUT", "POST"])
+@admin_required
+def api_admin_salvar_configuracoes():
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return erro_json("Dados de configuração inválidos.")
+
+    atualizacoes = {}
+
+    if "whatsapp_noivos" in d:
+        wa_digits, _ = normalizar_whatsapp_destino(d.get("whatsapp_noivos"))
+        atualizacoes["whatsapp_noivos"] = wa_digits
+
+    if "chave_pix" in d:
+        pix = limpar_texto(d.get("chave_pix"), 140)
+        if not pix:
+            raise ErroValidacao("Informe a chave Pix.")
+        atualizacoes["chave_pix"] = pix
+
+    if "local" in d:
+        local = limpar_texto(d.get("local"), 140)
+        if len(local) < 2:
+            raise ErroValidacao("Informe o nome do local do evento.")
+        atualizacoes["local"] = local
+
+    if "endereco" in d:
+        endereco = limpar_texto(d.get("endereco"), 250)
+        if len(endereco) < 5:
+            raise ErroValidacao("Informe o endereço completo do evento.")
+        atualizacoes["endereco"] = endereco
+
+    if "referencia" in d:
+        atualizacoes["referencia"] = limpar_texto(d.get("referencia"), 250)
+
+    if "maps_url" in d:
+        maps_url = (d.get("maps_url") or "").strip()
+        if maps_url and not re.match(r"^https?://", maps_url, re.I):
+            maps_url = "https://" + maps_url
+        atualizacoes["maps_url"] = maps_url
+
+    if "waze_url" in d:
+        waze_url = (d.get("waze_url") or "").strip()
+        if waze_url and not re.match(r"^https?://", waze_url, re.I):
+            waze_url = "https://" + waze_url
+        atualizacoes["waze_url"] = waze_url
+
+    if "maps_embed_url" in d:
+        bruto_embed = (d.get("maps_embed_url") or "").strip()
+        if bruto_embed:
+            m = re.search(r'src=["\']([^"\']+)["\']', bruto_embed, re.I)
+            if m:
+                bruto_embed = m.group(1).strip()
+            if not re.match(r"^https://", bruto_embed, re.I):
+                raise ErroValidacao("O link de incorporação do Google Maps deve começar com https:// (ou cole o código <iframe ...> completo).")
+        atualizacoes["maps_embed_url"] = bruto_embed
+
+    if "fotos_casamento_liberadas" in d:
+        atualizacoes["fotos_casamento_liberadas"] = bool(d.get("fotos_casamento_liberadas"))
+
+    if "historia_titulo" in d:
+        titulo = limpar_texto(d.get("historia_titulo"), 120)
+        atualizacoes["historia_titulo"] = titulo or "Nossa História"
+
+    if "historia_subtitulo" in d:
+        atualizacoes["historia_subtitulo"] = limpar_texto(d.get("historia_subtitulo"), 200)
+
+    if "historia_texto" in d:
+        atualizacoes["historia_texto"] = limpar_texto_longo(d.get("historia_texto"), 3000)
+
+    with conexao() as conn:
+        salvar_config_casamento(conn, atualizacoes)
+        carregar_config_casamento(conn)
+
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/confirmacoes", methods=["POST"])
+@admin_required
+def api_admin_criar_confirmacao():
+    """Permite aos noivos adicionar convidados manualmente pelo painel administrativo."""
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return erro_json("Dados do convidado inválidos.")
+
+    nome = validar_nome(d.get("nome"), "Nome do titular", exigir_sobrenome=False, min_len=2)
+    tel_bruto = (d.get("telefone") or "").strip()
+    if tel_bruto:
+        digitos, telefone = normalizar_telefone(tel_bruto)
+    else:
+        digitos = ""
+        telefone = "Cadastro Manual"
+    email = validar_email(d.get("email"))
+    observacoes = limpar_texto_longo(d.get("observacoes"), 500)
+    acompanhantes = validar_acompanhantes(d.get("acompanhantes") or [], nome)
+    validado = 1 if d.get("validado", True) else 0
+
+    with conexao() as conn:
+        cur = conn.execute(
+            "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado) VALUES (?, ?, ?, ?, ?, 1, ?)",
+            (nome, telefone, digitos, email, observacoes, validado),
+        )
+        conf_id = cur.lastrowid
+        conn.executemany(
+            "INSERT INTO acompanhantes (confirmacao_id, nome, parentesco, faixa_etaria, idade) VALUES (?, ?, ?, ?, ?)",
+            [(conf_id, a["nome"], a["parentesco"], a["faixa_etaria"], a["idade"]) for a in acompanhantes],
+        )
+
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/confirmacoes/<int:conf_id>/validar", methods=["POST"])
+@admin_required
+def api_admin_validar_confirmacao(conf_id):
+    """Marca/desmarca uma confirmação como conferida/validada pelos noivos."""
+    d = request.get_json(silent=True) or {}
+    with conexao() as conn:
+        row = conn.execute("SELECT validado FROM confirmacoes WHERE id = ?", (conf_id,)).fetchone()
+        if not row:
+            return erro_json("Confirmação não encontrada.", 404)
+        novo_status = 1 if d.get("validado") is True else (0 if d.get("validado") is False else (0 if row["validado"] else 1))
+        conn.execute("UPDATE confirmacoes SET validado = ? WHERE id = ?", (novo_status, conf_id))
+    return jsonify({"ok": True, "validado": bool(novo_status), "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/fotos/upload", methods=["POST"])
+@admin_required
+def api_admin_upload_foto():
+    arquivo = request.files.get("imagem")
+    if not arquivo or not arquivo.filename:
+        return erro_json("Nenhum arquivo enviado.")
+
+    cabecalho = arquivo.stream.read(16)
+    arquivo.stream.seek(0)
+    tipo = detectar_tipo_imagem(cabecalho)
+    if tipo == "heic":
+        return erro_json("Fotos HEIC (iPhone) não abrem nos navegadores. Converta para JPG ou tire um print da foto.")
+    if not tipo:
+        return erro_json("O arquivo não é uma imagem válida. Use PNG, JPG, WEBP ou GIF.")
+
+    nome_arquivo = f"{uuid.uuid4().hex}.{tipo}"
+    caminho_completo = os.path.join(FOTOS_UPLOAD_FOLDER, nome_arquivo)
+    arquivo.save(caminho_completo)
+
+    if os.path.getsize(caminho_completo) == 0:
+        os.remove(caminho_completo)
+        return erro_json("O arquivo enviado está vazio.")
+
+    return jsonify({"ok": True, "url": FOTOS_URL_PREFIX + nome_arquivo})
+
+
+@app.route("/api/admin/fotos", methods=["POST"])
+@admin_required
+def api_admin_criar_foto():
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return erro_json("Dados da foto inválidos.")
+    categoria = (d.get("categoria") or "casal").strip().lower()
+    if categoria not in ("casal", "casamento"):
+        return erro_json("Categoria inválida. Use 'casal' ou 'casamento'.")
+    imagem_url = normalizar_imagem_url(d.get("imagem_url"))
+    if not imagem_url:
+        return erro_json("Envie uma foto ou informe o endereço direto da imagem.")
+    legenda = limpar_texto(d.get("legenda"), 200)
+    autor = limpar_texto(d.get("autor") or "Noivos", 100) or "Noivos"
+
+    with conexao() as conn:
+        conn.execute(
+            "INSERT INTO fotos (categoria, imagem_url, legenda, autor) VALUES (?, ?, ?, ?)",
+            (categoria, imagem_url, legenda, autor),
+        )
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/fotos/<int:foto_id>", methods=["DELETE"])
+@admin_required
+def api_admin_excluir_foto(foto_id):
+    with conexao() as conn:
+        row = conn.execute("SELECT imagem_url FROM fotos WHERE id = ?", (foto_id,)).fetchone()
+        if not row:
+            return erro_json("Foto não encontrada.", 404)
+        conn.execute("DELETE FROM fotos WHERE id = ?", (foto_id,))
+        remover_upload_se_orfao(conn, row["imagem_url"])
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/recados/<int:recado_id>/status", methods=["POST"])
+@admin_required
+def api_admin_status_recado(recado_id):
+    """Permite apenas arquivar ou voltar (restaurar) um recado — sem editar o conteúdo."""
+    d = request.get_json(silent=True) or {}
+    novo_status = (d.get("status") or "").strip().lower()
+    if novo_status not in ("ativo", "arquivado"):
+        return erro_json("Status inválido. Use 'ativo' ou 'arquivado'.")
+    with conexao() as conn:
+        cur = conn.execute("UPDATE recados SET status = ? WHERE id = ?", (novo_status, recado_id))
+        if cur.rowcount == 0:
+            return erro_json("Recado não encontrado.", 404)
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/recados/<int:recado_id>", methods=["DELETE"])
+@admin_required
+def api_admin_excluir_recado(recado_id):
+    with conexao() as conn:
+        cur = conn.execute("DELETE FROM recados WHERE id = ?", (recado_id,))
+        if cur.rowcount == 0:
+            return erro_json("Recado não encontrado.", 404)
     return jsonify({"ok": True, "resumo": montar_resumo_admin()})
 
 

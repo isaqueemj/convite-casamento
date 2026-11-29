@@ -28,10 +28,16 @@
                         <a class="nav-link" href="{{ url_for('index') }}">Convite</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('confirmacao') }}">Confirmação</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('presentes') }}">Lista de Presentes</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('recados') }}">Mural de Recados</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('padrinhos_area') }}"><i class="bi bi-stars me-1"></i>Área dos Padrinhos</a>
@@ -86,7 +92,9 @@
                                 <i class="bi bi-people-fill text-gold fs-4"></i>
                             </div>
                             <h2 class="mt-2 mb-0 fw-bold" id="statTotalPessoas">{{ resumo.stats.total_pessoas }}</h2>
-                            <small class="text-muted">Titulares + acompanhantes</small>
+                            <small class="text-muted">
+                                Validados: <strong id="statConfirmacoesValidadas">{{ resumo.stats.confirmacoes_validadas }}</strong>/<span id="statTotalConfirmacoes">{{ resumo.stats.total_confirmacoes }}</span> titulares
+                            </small>
                         </div>
                     </div>
 
@@ -129,36 +137,58 @@
                 </div>
 
                 <!-- Abas -->
-                <ul class="nav nav-tabs wedding-tabs mb-4" id="adminTabs" role="tablist">
+                <ul class="nav nav-tabs wedding-tabs mb-4 flex-nowrap overflow-auto" id="adminTabs" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="tab-convidados" data-bs-toggle="tab" data-bs-target="#pane-convidados" type="button" role="tab">
-                            <i class="bi bi-people me-1"></i>Lista de Convidados
+                        <button class="nav-link active text-nowrap" id="tab-convidados" data-bs-toggle="tab" data-bs-target="#pane-convidados" type="button" role="tab">
+                            <i class="bi bi-people me-1"></i>Convidados & RSVP
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tab-presentes" data-bs-toggle="tab" data-bs-target="#pane-presentes" type="button" role="tab">
-                            <i class="bi bi-gift me-1"></i>Gestão de Presentes
+                        <button class="nav-link text-nowrap" id="tab-presentes" data-bs-toggle="tab" data-bs-target="#pane-presentes" type="button" role="tab">
+                            <i class="bi bi-gift me-1"></i>Presentes
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tab-padrinhos" data-bs-toggle="tab" data-bs-target="#pane-padrinhos" type="button" role="tab">
-                            <i class="bi bi-stars me-1"></i>Padrinhos & Madrinhas
+                        <button class="nav-link text-nowrap" id="tab-fotos" data-bs-toggle="tab" data-bs-target="#pane-fotos" type="button" role="tab">
+                            <i class="bi bi-camera me-1"></i>Nossa História & Fotos
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link text-nowrap" id="tab-recados" data-bs-toggle="tab" data-bs-target="#pane-recados" type="button" role="tab">
+                            <i class="bi bi-chat-heart me-1"></i>Mural de Recados
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link text-nowrap" id="tab-padrinhos" data-bs-toggle="tab" data-bs-target="#pane-padrinhos" type="button" role="tab">
+                            <i class="bi bi-stars me-1"></i>Padrinhos
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link text-nowrap" id="tab-config" data-bs-toggle="tab" data-bs-target="#pane-config" type="button" role="tab">
+                            <i class="bi bi-gear me-1"></i>WhatsApp & Localização
                         </button>
                     </li>
                 </ul>
 
                 <div class="tab-content">
+                    <!-- ABA 1: CONVIDADOS & RSVP -->
                     <div class="tab-pane fade show active" id="pane-convidados" role="tabpanel">
                         <div class="wedding-card p-3 p-md-4">
                             <div class="row g-2 align-items-center mb-3">
-                                <div class="col-md-6">
-                                    <h5 class="mb-0">Pessoas Confirmadas (Individualizado)</h5>
+                                <div class="col-lg-5">
+                                    <h5 class="mb-0">Confirmações de Presença Recebidas</h5>
+                                    <small class="text-muted">Confira/valide os nomes recebidos ou adicione convidados manualmente.</small>
                                 </div>
-                                <div class="col-md-6">
-                                    <div class="input-group">
+                                <div class="col-lg-4">
+                                    <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                                         <input type="text" class="form-control" id="buscaConvidados" placeholder="Buscar por nome, parentesco, titular ou telefone...">
                                     </div>
+                                </div>
+                                <div class="col-lg-3 text-lg-end">
+                                    <button type="button" class="btn btn-gold btn-sm w-100 w-lg-auto" id="btnNovoConvidadoManual">
+                                        <i class="bi bi-person-plus-fill me-1"></i>Adicionar Convidado Manual
+                                    </button>
                                 </div>
                             </div>
 
@@ -172,6 +202,7 @@
                                             <th>Vinculado ao Titular</th>
                                             <th>Faixa Etária</th>
                                             <th>Telefone</th>
+                                            <th>Conferência</th>
                                             <th>Observações</th>
                                             <th class="text-end">Ações</th>
                                         </tr>
@@ -182,17 +213,12 @@
                         </div>
                     </div>
 
+                    <!-- ABA 2: PRESENTES -->
                     <div class="tab-pane fade" id="pane-presentes" role="tabpanel">
                         <div class="wedding-card p-3 p-md-4">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                                 <h5 class="mb-0">Lista de Presentes</h5>
                                 <div class="d-flex gap-2 flex-wrap">
-                                    <!-- <button type="button" class="btn btn-outline-gold btn-sm" id="btnCarregarDivertidos">
-                                        <i class="bi bi-magic me-1"></i>Carregar Presentes Divertidos
-                                    </button> -->
-                                    <!-- <button type="button" class="btn btn-outline-gold btn-sm" id="btnAddPresentesCasa">
-                                        <i class="bi bi-house-heart me-1"></i>Adicionar presentes de casa (Havan)
-                                    </button> -->
                                     <button type="button" class="btn btn-gold btn-sm" id="btnNovoPresente">
                                         <i class="bi bi-plus-lg me-1"></i>Adicionar Presente
                                     </button>
@@ -217,6 +243,111 @@
                         </div>
                     </div>
 
+                    <!-- ABA 3: NOSSA HISTÓRIA & FOTOS (CASAL + DIA DO CASAMENTO) -->
+                    <div class="tab-pane fade" id="pane-fotos" role="tabpanel">
+                        <div class="row g-4">
+                            <!-- Coluna Esquerda: Texto da Nossa História & Controle do Dia do Casamento -->
+                            <div class="col-lg-5">
+                                <div class="wedding-card p-3 p-md-4 mb-4">
+                                    <h5 class="mb-1"><i class="bi bi-camera-reels text-gold me-2"></i>Postagem de Fotos do Dia do Casamento</h5>
+                                    <p class="small text-muted mb-3">
+                                        Controle se os convidados já podem enviar fotos na aba <strong>"Fotos do Dia do Casamento"</strong> do site público.
+                                    </p>
+                                    <div class="d-flex align-items-center justify-content-between p-3 rounded-3 bg-light border">
+                                        <div>
+                                            <div class="fw-semibold" id="labelStatusFotosCasamento">Postagem Bloqueada</div>
+                                            <small class="text-muted" id="subStatusFotosCasamento">Apenas os noivos podem postar no momento.</small>
+                                        </div>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="switchFotosCasamento" style="width: 3rem; height: 1.5rem; cursor: pointer;">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="wedding-card p-3 p-md-4">
+                                    <h5 class="mb-1"><i class="bi bi-book-half text-gold me-2"></i>Texto da Nossa História</h5>
+                                    <p class="small text-muted mb-3">
+                                        Este texto aparece em destaque na frente das fotos do casal que passam ao fundo na página <a href="{{ url_for('fotos') }}" target="_blank">Nossa História & Fotos</a>.
+                                    </p>
+                                    <form id="formHistoriaCasal" novalidate>
+                                        <div class="mb-2">
+                                            <label for="historiaTitulo" class="form-label small fw-medium mb-1">Título</label>
+                                            <input type="text" class="form-control wedding-input" id="historiaTitulo" maxlength="120" placeholder="Nossa História">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label for="historiaSubtitulo" class="form-label small fw-medium mb-1">Subtítulo / Frase</label>
+                                            <input type="text" class="form-control wedding-input" id="historiaSubtitulo" maxlength="200" placeholder="Como nossos caminhos se cruzaram...">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="historiaTexto" class="form-label small fw-medium mb-1">História do Casal</label>
+                                            <textarea class="form-control wedding-input" id="historiaTexto" rows="6" maxlength="3000" placeholder="Conte um pouco da história de vocês..."></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-gold btn-sm w-100" id="btnSalvarHistoria">
+                                            <i class="bi bi-check2-circle me-1"></i>Salvar Nossa História
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Coluna Direita: Gerenciador de Fotos (Casal e Dia do Casamento) -->
+                            <div class="col-lg-7">
+                                <div class="wedding-card p-3 p-md-4">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                        <div>
+                                            <h5 class="mb-0">Galeria de Fotos</h5>
+                                            <small class="text-muted">As fotos da categoria <strong>Casal</strong> também passam ao fundo da seção Nossa História.</small>
+                                        </div>
+                                        <button type="button" class="btn btn-gold btn-sm" id="btnNovaFoto">
+                                            <i class="bi bi-cloud-plus me-1"></i>Adicionar Foto
+                                        </button>
+                                    </div>
+
+                                    <div class="d-flex gap-2 mb-3 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-gold filtro-adm-foto active" data-cat="todas">Todas</button>
+                                        <button type="button" class="btn btn-sm btn-outline-gold filtro-adm-foto" data-cat="casal">Fotos do Casal (<span id="countFotosCasal">0</span>)</button>
+                                        <button type="button" class="btn btn-sm btn-outline-gold filtro-adm-foto" data-cat="casamento">Dia do Casamento (<span id="countFotosCasamento">0</span>)</button>
+                                    </div>
+
+                                    <div class="row g-3" id="gridAdminFotos"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ABA 4: MURAL DE RECADOS (APENAS ARQUIVAR / RESTAURAR / EXCLUIR — SEM EDIÇÃO) -->
+                    <div class="tab-pane fade" id="pane-recados" role="tabpanel">
+                        <div class="wedding-card p-3 p-md-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <h5 class="mb-0">Recados Recebidos com Carinho</h5>
+                                    <small class="text-muted">
+                                        Para preservar a autenticidade das mensagens dos convidados, o painel permite apenas <strong>arquivar</strong>, <strong>voltar ao mural</strong> ou <strong>excluir</strong> (sem edição do texto).
+                                    </small>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <span class="badge bg-success-subtle text-success-emphasis border">No mural: <strong id="countRecadosAtivos">0</strong></span>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis border">Arquivados: <strong id="countRecadosArquivados">0</strong></span>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Autor</th>
+                                            <th>Frase / Mensagem</th>
+                                            <th>Data</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyRecados"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ABA 5: PADRINHOS -->
                     <div class="tab-pane fade" id="pane-padrinhos" role="tabpanel">
                         <div class="wedding-card p-3 p-md-4">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -247,9 +378,187 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- ABA 6: CONFIGURAÇÕES (WHATSAPP DE DESTINO & LOCALIZAÇÃO DO EVENTO) -->
+                    <div class="tab-pane fade" id="pane-config" role="tabpanel">
+                        <form id="formConfigCasamento" novalidate>
+                            <div class="row g-4">
+                                <div class="col-lg-6">
+                                    <div class="wedding-card p-3 p-md-4 h-100">
+                                        <h5 class="mb-1"><i class="bi bi-whatsapp text-success me-2"></i>WhatsApp de Destino das Confirmações & Pix</h5>
+                                        <p class="small text-muted mb-3">
+                                            Todas as confirmações de presença (RSVP) redirecionam automaticamente para este número no formato oficial <code>https://wa.me/55DDDNUMERO</code>.
+                                        </p>
+
+                                        <div class="mb-3">
+                                            <label for="cfgWhatsapp" class="form-label fw-medium">Número do WhatsApp dos Noivos (com DDD) <span class="text-danger">*</span></label>
+                                            <input type="tel" class="form-control wedding-input" id="cfgWhatsapp" placeholder="(45) 98828-3021" required>
+                                            <div class="form-text">
+                                                Pode digitar com ou sem parênteses/traços. O sistema limpa tudo e monta automaticamente com código do país <strong>55 + DDD + número</strong>.
+                                            </div>
+                                        </div>
+
+                                        <div class="p-3 rounded-3 bg-light border mb-3 small">
+                                            <div class="text-muted mb-1">Prévia do link oficial de redirecionamento:</div>
+                                            <code id="previewWaMeLink" class="d-block text-break">https://wa.me/{{ config_casamento.whatsapp_noivos }}</code>
+                                        </div>
+
+                                        <div class="mb-0">
+                                            <label for="cfgChavePix" class="form-label fw-medium">Chave Pix da Lista de Presentes <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control wedding-input" id="cfgChavePix" placeholder="CPF, telefone, e-mail ou chave aleatória" required>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6">
+                                    <div class="wedding-card p-3 p-md-4 h-100">
+                                        <h5 class="mb-1"><i class="bi bi-geo-alt-fill text-gold me-2"></i>Localização do Evento & Google Maps</h5>
+                                        <p class="small text-muted mb-3">
+                                            Alterações salvas aqui atualizam imediatamente o convite, a área de confirmação e o manual dos padrinhos.
+                                        </p>
+
+                                        <div class="mb-3">
+                                            <label for="cfgLocalNome" class="form-label fw-medium">Nome do Espaço / Local <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control wedding-input" id="cfgLocalNome" placeholder="Ex: Espaço Casa Blanka" required>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="cfgEndereco" class="form-label fw-medium">Endereço Completo <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control wedding-input" id="cfgEndereco" placeholder="Rua/Avenida, número, bairro, cidade - UF" required>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="cfgReferencia" class="form-label fw-medium">Ponto de Referência / Orientações</label>
+                                            <input type="text" class="form-control wedding-input" id="cfgReferencia" placeholder="Ex: Estacionamento gratuito no local. Entrada pelo portão principal.">
+                                        </div>
+
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-md-6">
+                                                <label for="cfgMapsUrl" class="form-label fw-medium">Link do Google Maps</label>
+                                                <input type="text" class="form-control wedding-input" id="cfgMapsUrl" placeholder="https://maps.app.goo.gl/...">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="cfgWazeUrl" class="form-label fw-medium">Link do Waze</label>
+                                                <input type="text" class="form-control wedding-input" id="cfgWazeUrl" placeholder="https://waze.com/ul/...">
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-0">
+                                            <label for="cfgMapsEmbed" class="form-label fw-medium">Incorporação do Google Maps (Embed / iframe) <span class="text-muted fw-normal">(opcional)</span></label>
+                                            <input type="text" class="form-control wedding-input" id="cfgMapsEmbed" placeholder="Cole o código <iframe ...> do Google Maps ou deixe em branco para gerar pelo endereço">
+                                            <div class="form-text">Se deixado em branco, o mapa interativo do convite é montado automaticamente a partir do nome e endereço acima.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="erroConfigCasamento" class="alert alert-danger d-none py-2 small mt-3"></div>
+
+                            <div class="text-end mt-3">
+                                <button type="submit" class="btn btn-gold px-4 py-2" id="btnSalvarConfig">
+                                    <i class="bi bi-check2-circle me-1"></i>Salvar Configurações de WhatsApp e Localização
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </section>
+
+        <!-- Modal Adicionar Convidado Manual -->
+        <div class="modal fade" id="modalConvidadoManual" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title section-title fs-4">Adicionar Convidado Manualmente</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="formConvidadoManual" novalidate>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="manualNome" class="form-label fw-medium">Nome do Convidado Titular <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control wedding-input" id="manualNome" placeholder="Ex: Carlos Eduardo Silva" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="manualTelefone" class="form-label fw-medium">Telefone / WhatsApp <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="tel" class="form-control wedding-input" id="manualTelefone" placeholder="(45) 99999-9999">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="manualEmail" class="form-label fw-medium">E-mail <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="email" class="form-control wedding-input" id="manualEmail" placeholder="email@exemplo.com">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="manualObs" class="form-label fw-medium">Observações</label>
+                                    <input type="text" class="form-control wedding-input" id="manualObs" placeholder="Ex: Convidado da família do noivo">
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label fw-medium mb-0">Acompanhantes deste titular</label>
+                                <button type="button" class="btn btn-outline-gold btn-sm" id="btnAddAcompManual">
+                                    <i class="bi bi-person-plus me-1"></i>+ Adicionar Acompanhante
+                                </button>
+                            </div>
+                            <div id="listaAcompManual" class="d-flex flex-column gap-2 mb-3"></div>
+
+                            <div id="erroConvidadoManual" class="alert alert-danger d-none py-2 small"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-3">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-gold" id="btnSalvarConvidadoManual">Salvar Convidado</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Nova Foto (Casal ou Dia do Casamento) -->
+        <div class="modal fade" id="modalCrudFoto" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title section-title fs-4">Adicionar Foto à Galeria</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="formCrudFoto" novalidate>
+                            <div class="mb-3">
+                                <label for="fotoCategoria" class="form-label fw-medium">Álbum / Seção</label>
+                                <select id="fotoCategoria" class="form-select wedding-input">
+                                    <option value="casal">Fotos do Casal (também passam ao fundo de Nossa História)</option>
+                                    <option value="casamento">Fotos do Dia do Casamento</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="fotoArquivo" class="form-label fw-medium">Enviar arquivo de imagem</label>
+                                <input type="file" id="fotoArquivo" class="form-control wedding-input" accept="image/png,image/jpeg,image/webp,image/gif">
+                                <small id="statusUploadFoto" class="text-muted d-block mt-1"></small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="fotoImagemUrl" class="form-label small text-muted mb-1">…ou cole o endereço direto da foto (https://...)</label>
+                                <input type="text" id="fotoImagemUrl" class="form-control form-control-sm wedding-input" placeholder="https://...">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="fotoLegenda" class="form-label fw-medium">Legenda <span class="text-muted fw-normal">(opcional)</span></label>
+                                <input type="text" id="fotoLegenda" class="form-control wedding-input" maxlength="200" placeholder="Ex: Nosso noivado">
+                            </div>
+
+                            <div id="erroCrudFoto" class="alert alert-danger d-none py-2 small"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-3">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-gold" id="btnSalvarFoto">Salvar Foto</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Modal Presente (Upload Direto) -->
         <div class="modal fade" id="modalCrudPresente" tabindex="-1" aria-labelledby="modalCrudPresenteLabel" aria-hidden="true">

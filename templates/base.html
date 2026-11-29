@@ -39,10 +39,16 @@
                         <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Convite</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'fotos' %}active{% endif %}" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'confirmacao' %}active{% endif %}" href="{{ url_for('confirmacao') }}">Confirmação</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'presentes' %}active{% endif %}" href="{{ url_for('presentes') }}">Lista de Presentes</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'recados' %}active{% endif %}" href="{{ url_for('recados') }}">Mural de Recados</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint in ['padrinhos_area', 'padrinhos_login'] %}active{% endif %}" href="{{ url_for('padrinhos_area') }}">

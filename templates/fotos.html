@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}Nossa História & Fotos | {{ config_casamento.noivos }}{% endblock %}
+
+{% block content %}
+<!-- Hero Nossa História com Fotos do Casal passando ao fundo e o texto na frente -->
+<section class="story-hero-section position-relative overflow-hidden">
+    <div class="story-bg-slideshow" id="storyBgSlideshow">
+        {% if fotos_casal %}
+            {% for f in fotos_casal %}
+            <div class="story-bg-slide {% if loop.first %}active{% endif %}" style="background-image: url('{{ f.imagem_src }}');"></div>
+            {% endfor %}
+        {% else %}
+            <div class="story-bg-slide active story-bg-fallback"></div>
+        {% endif %}
+    </div>
+    <div class="story-hero-overlay"></div>
+
+    <div class="container position-relative py-5" style="z-index: 2;">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="story-foreground-card text-center p-4 p-md-5">
+                    <span class="step-badge mb-2">{{ config_casamento.noivos }}</span>
+                    <h1 class="section-title display-5 mb-2">{{ config_casamento.historia_titulo or 'Nossa História' }}</h1>
+                    {% if config_casamento.historia_subtitulo %}
+                    <p class="text-gold fw-medium mb-3">{{ config_casamento.historia_subtitulo }}</p>
+                    {% endif %}
+                    <div class="story-text-content text-start mx-auto">
+                        {% for paragrafo in (config_casamento.historia_texto or '').split('\n') %}
+                            {% if paragrafo.strip() %}
+                            <p class="mb-3">{{ paragrafo.strip() }}</p>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Galeria de Fotos do Casal e do Dia do Casamento -->
+<section class="py-5">
+    <div class="container">
+        <div class="d-flex justify-content-center gap-2 mb-4 flex-wrap">
+            <button type="button" class="btn btn-gold tab-fotos-btn active" data-target="#secaoFotosCasal">
+                <i class="bi bi-heart-fill me-1"></i>Fotos do Casal ({{ fotos_casal | length }})
+            </button>
+            <button type="button" class="btn btn-outline-gold tab-fotos-btn" data-target="#secaoFotosCasamento">
+                <i class="bi bi-camera-fill me-1"></i>Fotos do Dia do Casamento ({{ fotos_casamento | length }})
+            </button>
+        </div>
+
+        <!-- Seção 1: Fotos do Casal -->
+        <div id="secaoFotosCasal" class="secao-galeria">
+            <div class="text-center mb-4">
+                <h2 class="section-title fs-2 mb-1">Álbum do Casal</h2>
+                <p class="text-muted small mb-0">Momentos especiais da nossa caminhada até o grande dia.</p>
+            </div>
+
+            <div class="row g-3" id="gridFotosCasal">
+                {% for f in fotos_casal %}
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <div class="photo-gallery-card h-100" role="button" tabindex="0"
+                         data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
+                        <div class="photo-gallery-img-wrap">
+                            <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casal' }}" class="photo-gallery-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                        </div>
+                        {% if f.legenda %}
+                        <div class="p-2 text-center small text-muted">{{ f.legenda }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-12 text-center py-5">
+                    <div class="wedding-card p-4 mx-auto" style="max-width: 500px;">
+                        <i class="bi bi-images fs-1 text-gold d-block mb-2"></i>
+                        <p class="text-muted mb-0">Em breve os noivos compartilharão novas fotos do casal aqui.</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Seção 2: Fotos do Dia do Casamento -->
+        <div id="secaoFotosCasamento" class="secao-galeria d-none">
+            <div class="text-center mb-4">
+                <h2 class="section-title fs-2 mb-1">Registros do Grande Dia</h2>
+                <p class="text-muted small mb-3">Fotos tiradas durante a cerimônia e a festa.</p>
+
+                {% if fotos_casamento_liberadas %}
+                <button type="button" class="btn btn-gold" data-bs-toggle="modal" data-bs-target="#modalEnviarFotoCasamento">
+                    <i class="bi bi-cloud-arrow-up me-1"></i>Compartilhar Foto do Casamento
+                </button>
+                {% else %}
+                <div class="alert alert-light border d-inline-flex align-items-center gap-2 py-2 px-3 small text-muted">
+                    <i class="bi bi-lock-fill text-gold"></i>
+                    <span>O envio de fotos do dia do casamento pelos convidados será liberado pelos noivos no grande dia ({{ config_casamento.data_exibicao }}).</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="row g-3" id="gridFotosCasamento">
+                {% for f in fotos_casamento %}
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <div class="photo-gallery-card h-100" role="button" tabindex="0"
+                         data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
+                        <div class="photo-gallery-img-wrap">
+                            <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casamento' }}" class="photo-gallery-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                        </div>
+                        <div class="p-2 small">
+                            {% if f.legenda %}
+                            <div class="text-dark fw-medium text-truncate">{{ f.legenda }}</div>
+                            {% endif %}
+                            <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-person me-1"></i>{{ f.autor }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-12 text-center py-5" id="emptyFotosCasamento">
+                    <div class="wedding-card p-4 mx-auto" style="max-width: 520px;">
+                        <i class="bi bi-camera fs-1 text-gold d-block mb-2"></i>
+                        <p class="text-muted mb-0">
+                            {% if fotos_casamento_liberadas %}
+                                Ainda não há fotos publicadas. Seja o primeiro a compartilhar um registro do casamento!
+                            {% else %}
+                                Os registros do dia do casamento aparecerão aqui assim que a celebração começar.
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modal Lightbox da Galeria -->
+<div class="modal fade" id="modalLightboxGaleria" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="position-relative bg-dark">
+                <img id="galeriaLightboxImg" src="{{ fallback_gift_svg }}" alt="" class="w-100 lightbox-photo">
+                <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3 bg-dark bg-opacity-50 p-2 rounded-circle" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <div class="fw-medium" id="galeriaLightboxLegenda"></div>
+                    <small class="text-muted" id="galeriaLightboxAutor"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if fotos_casamento_liberadas %}
+<!-- Modal Enviar Foto do Dia do Casamento -->
+<div class="modal fade" id="modalEnviarFotoCasamento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title section-title fs-4">Enviar Foto do Casamento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formFotoCasamento" novalidate>
+                    <div class="mb-3">
+                        <label for="autorFotoCasamento" class="form-label fw-medium">Seu Nome <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control wedding-input" id="autorFotoCasamento" value="{{ nome_sugerido }}" placeholder="Informe seu nome" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="arquivoFotoCasamento" class="form-label fw-medium">Foto <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control wedding-input" id="arquivoFotoCasamento" accept="image/png,image/jpeg,image/webp,image/gif" required>
+                        <div class="form-text">PNG, JPG, WEBP ou GIF.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="legendaFotoCasamento" class="form-label fw-medium">Legenda <span class="text-muted fw-normal">(opcional)</span></label>
+                        <input type="text" class="form-control wedding-input" id="legendaFotoCasamento" maxlength="200" placeholder="Ex: Entrada dos noivos!">
+                    </div>
+                    <div id="erroFotoCasamento" class="alert alert-danger d-none py-2 small"></div>
+                    <button type="submit" class="btn btn-gold w-100" id="btnPublicarFotoCasamento">
+                        <i class="bi bi-cloud-upload me-1"></i>Publicar Foto
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    // Slideshow automático das fotos do casal no fundo da Nossa História
+    const slides = document.querySelectorAll("#storyBgSlideshow .story-bg-slide");
+    if (slides.length > 1) {
+        let atual = 0;
+        setInterval(() => {
+            slides[atual].classList.remove("active");
+            atual = (atual + 1) % slides.length;
+            slides[atual].classList.add("active");
+        }, 4500);
+    }
+
+    // Alternância entre Fotos do Casal e Fotos do Dia do Casamento
+    const botoes = document.querySelectorAll(".tab-fotos-btn");
+    const secoes = document.querySelectorAll(".secao-galeria");
+    botoes.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            botoes.forEach((b) => {
+                b.classList.remove("active", "btn-gold");
+                b.classList.add("btn-outline-gold");
+            });
+            btn.classList.add("active", "btn-gold");
+            btn.classList.remove("btn-outline-gold");
+            secoes.forEach((s) => s.classList.add("d-none"));
+            const alvo = document.querySelector(btn.dataset.target);
+            if (alvo) alvo.classList.remove("d-none");
+        });
+    });
+
+    // Lightbox para ver qualquer foto ampliada
+    const modalEl = document.getElementById("modalLightboxGaleria");
+    const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
+    function conectarLightbox(card) {
+        card.addEventListener("click", () => {
+            if (!modal) return;
+            document.getElementById("galeriaLightboxImg").src = card.dataset.src;
+            document.getElementById("galeriaLightboxLegenda").textContent = card.dataset.legenda || "";
+            document.getElementById("galeriaLightboxAutor").textContent = card.dataset.autor ? `Enviada por ${card.dataset.autor}` : "";
+            modal.show();
+        });
+    }
+    document.querySelectorAll(".photo-gallery-card").forEach(conectarLightbox);
+
+    // Envio de foto do dia do casamento (quando liberado pelos noivos)
+    const formFoto = document.getElementById("formFotoCasamento");
+    if (formFoto) {
+        formFoto.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const erroEl = document.getElementById("erroFotoCasamento");
+            erroEl.classList.add("d-none");
+            const autor = document.getElementById("autorFotoCasamento").value.trim();
+            const legenda = document.getElementById("legendaFotoCasamento").value.trim();
+            const file = document.getElementById("arquivoFotoCasamento").files[0];
+
+            if (autor.length < 2) {
+                erroEl.textContent = "Informe seu nome.";
+                erroEl.classList.remove("d-none");
+                return;
+            }
+            if (!file) {
+                erroEl.textContent = "Selecione uma foto para enviar.";
+                erroEl.classList.remove("d-none");
+                return;
+            }
+
+            const btn = document.getElementById("btnPublicarFotoCasamento");
+            btn.disabled = true;
+            const fd = new FormData();
+            fd.append("autor", autor);
+            fd.append("legenda", legenda);
+            fd.append("imagem", file);
+
+            try {
+                const resp = await fetch("/api/fotos/casamento", { method: "POST", body: fd });
+                const data = await window.lerJsonSeguro(resp);
+                if (!resp.ok) throw new Error(data.erro || "Erro ao enviar foto.");
+                window.showToast("Foto publicada com sucesso!", "success");
+                setTimeout(() => window.location.reload(), 600);
+            } catch (err) {
+                erroEl.textContent = err.message;
+                erroEl.classList.remove("d-none");
+                btn.disabled = false;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

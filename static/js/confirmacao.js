@@ -189,8 +189,6 @@ document.addEventListener("DOMContentLoaded", () => {
             sessionStorage.setItem("wa_last_url", data.whatsapp_url);
             sessionStorage.setItem("wa_last_msg", data.mensagem_whatsapp);
 
-            window.open(data.whatsapp_url, "_blank", "noopener,noreferrer");
-
             form.classList.add("d-none");
             painelSucesso.classList.remove("d-none");
             document.getElementById("waMensagemTexto").textContent = data.mensagem_whatsapp;
@@ -202,16 +200,20 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.showToast("Mensagem copiada! Agora você pode colar no WhatsApp ou grupo.", "success");
             });
 
-            let segundos = 5;
-            const timerEl = document.getElementById("redirectTimer");
-            const intervalId = setInterval(() => {
-                segundos -= 1;
-                timerEl.textContent = String(segundos);
-                if (segundos <= 0) {
-                    clearInterval(intervalId);
-                    window.location.href = data.redirect_url;
+            // Em celulares, window.open após await fetch é bloqueado pelo navegador.
+            // Tentamos abrir em nova aba e, se o bloqueador impedir (ou em dispositivos móveis),
+            // redirecionamos diretamente para a URL oficial https://wa.me/55...
+            const ehMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+            if (ehMobile) {
+                setTimeout(() => {
+                    window.location.href = data.whatsapp_url;
+                }, 400);
+            } else {
+                const popup = window.open(data.whatsapp_url, "_blank", "noopener,noreferrer");
+                if (!popup) {
+                    window.location.href = data.whatsapp_url;
                 }
-            }, 1000);
+            }
         } catch (err) {
             erroBox.textContent = err.message;
             erroBox.classList.remove("d-none");
