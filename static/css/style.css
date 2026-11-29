@@ -522,93 +522,363 @@ main {
     text-decoration: none !important;
 }
 
-/* === Nossa História (Fundo com fotos do casal + texto à frente) === */
-.story-hero-section {
-    min-height: 460px;
+/* === Nossa História & Fotos — Parede Diagonal e Catálogo Estilo Netflix === */
+.netflix-hero-section {
+    min-height: 520px;
+    background-color: #0b0b0d;
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--border-soft);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.story-bg-slideshow {
+.netflix-bg-wall {
     position: absolute;
-    inset: 0;
+    inset: -25% -15%;
     z-index: 0;
-}
-
-.story-bg-slide {
-    position: absolute;
-    inset: -12px;
-    background-size: cover;
-    background-position: center;
-    opacity: 0;
-    transform: scale(1.03);
-    transition: opacity 1.4s ease-in-out, transform 6s ease-out;
-}
-
-.story-bg-slide.active {
-    opacity: 1;
-    transform: scale(1.09);
-}
-
-.story-bg-fallback {
-    background: radial-gradient(circle at 30% 20%, #e9decb 0%, #d4be98 55%, #b5986b 100%);
-}
-
-.story-hero-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(180deg, rgba(28, 24, 20, 0.48) 0%, rgba(28, 24, 20, 0.62) 100%);
-}
-
-.story-foreground-card {
-    background-color: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(6px);
-    border: 1px solid var(--border-soft);
-    border-radius: 20px;
-    box-shadow: 0 18px 42px rgba(20, 16, 12, 0.22);
-}
-
-.story-text-content {
-    max-width: 650px;
-    font-size: 1.02rem;
-    line-height: 1.75;
-    color: var(--text-main);
-}
-
-/* === Galeria de Fotos === */
-.photo-gallery-card {
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-soft);
-    border-radius: 14px;
-    overflow: hidden;
-    cursor: pointer;
-    box-shadow: 0 6px 18px rgba(46, 41, 37, 0.05);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.photo-gallery-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 12px 24px rgba(46, 41, 37, 0.1);
-}
-
-.photo-gallery-img-wrap {
-    height: 220px;
-    background-color: #faf7f2;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: center;
-    overflow: hidden;
+    gap: 14px;
+    transform: rotate(-11deg) scale(1.12);
+    opacity: 0.55;
+    pointer-events: none;
 }
 
-.photo-gallery-img {
+.netflix-bg-row {
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+}
+
+.netflix-bg-track {
+    display: flex;
+    gap: 14px;
+    width: max-content;
+    animation: netflixMarquee 42s linear infinite;
+}
+
+.netflix-bg-row.reverse .netflix-bg-track {
+    animation-direction: reverse;
+    animation-duration: 48s;
+}
+
+@keyframes netflixMarquee {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+.netflix-bg-tile {
+    width: 210px;
+    height: 135px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex: 0 0 auto;
+    background-color: #1c1c20;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.netflix-bg-tile img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.35s ease;
+    display: block;
 }
 
-.photo-gallery-card:hover .photo-gallery-img {
-    transform: scale(1.04);
+.netflix-bg-tile-placeholder {
+    background: linear-gradient(135deg, #2a2118 0%, #5a4427 50%, #1a1612 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.45);
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.netflix-hero-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        radial-gradient(circle at center, rgba(10, 10, 12, 0.45) 0%, rgba(10, 10, 12, 0.88) 75%, #0b0b0d 100%),
+        linear-gradient(180deg, rgba(11, 11, 13, 0.5) 0%, rgba(11, 11, 13, 0.25) 50%, #111114 100%);
+}
+
+.netflix-story-card {
+    background: rgba(18, 18, 22, 0.84) !important;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(229, 9, 20, 0.28) !important;
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    color: #f5f5f7;
+}
+
+.netflix-series-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #d6d6dc;
+    text-transform: uppercase;
+}
+
+.netflix-n-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background-color: #e50914;
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 0.85rem;
+    letter-spacing: 0;
+    box-shadow: 0 2px 8px rgba(229, 9, 20, 0.5);
+}
+
+.netflix-subtitle {
+    color: #e6c48c;
+    font-size: 1.05rem;
+}
+
+.netflix-story-text {
+    max-width: 660px;
+    font-size: 1.02rem;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+
+/* === Seção de Catálogo Netflix === */
+.netflix-catalog-section {
+    background: linear-gradient(180deg, #111114 0%, #16161a 100%);
+    color: #ffffff;
+    min-height: 55vh;
+}
+
+.netflix-pill-btn {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #e5e5ea;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 50px;
+    padding: 0.4rem 1rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.netflix-pill-btn:hover,
+.netflix-pill-btn.active {
+    background-color: #e50914;
+    border-color: #e50914;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+}
+
+.netflix-upload-btn {
+    background-color: var(--gold);
+    color: #ffffff;
+    border: none;
+    border-radius: 50px;
+    padding: 0.45rem 1.15rem;
+    font-weight: 600;
+}
+
+.netflix-upload-btn:hover {
+    background-color: var(--gold-dark);
+    color: #ffffff;
+}
+
+.netflix-lock-pill {
+    display: inline-block;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.68);
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 50px;
+    padding: 0.4rem 0.9rem;
+}
+
+.netflix-row-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    color: #e50914;
+    text-transform: uppercase;
+}
+
+.netflix-row-title {
+    font-family: var(--font-sans);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.netflix-count-badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #d6d6dc;
+    padding: 0.15rem 0.6rem;
+    border-radius: 50px;
+}
+
+.netflix-nav-arrow {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.netflix-nav-arrow:hover {
+    background-color: #e50914;
+    border-color: #e50914;
+    color: #ffffff;
+}
+
+.netflix-rail {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(220px, 255px);
+    gap: 16px;
+    overflow-x: auto;
+    padding: 14px 4px 22px 4px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(229, 9, 20, 0.6) rgba(255, 255, 255, 0.06);
+}
+
+.netflix-card {
+    position: relative;
+    height: 330px;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #1f1f24;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    scroll-snap-align: start;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.netflix-card:hover,
+.netflix-card:focus-visible {
+    transform: scale(1.06) translateY(-4px);
+    z-index: 4;
+    border-color: rgba(229, 9, 20, 0.85);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.85);
+}
+
+.netflix-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.4s ease, filter 0.3s ease;
+}
+
+.netflix-card:hover .netflix-card-img {
+    transform: scale(1.07);
+    filter: brightness(0.82);
+}
+
+.netflix-card-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background-color: #e50914;
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 0.78rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.netflix-ep-number {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    background-color: rgba(0, 0, 0, 0.68);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    padding: 0.2rem 0.55rem;
+    border-radius: 50px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.netflix-card-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 16px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.82) 78%, rgba(0, 0, 0, 0.95) 100%);
+}
+
+.netflix-card-play {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.92);
+    color: #111114;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.netflix-card:hover .netflix-card-play {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.netflix-card-title {
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.15;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.netflix-card-meta {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.netflix-empty-box {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
 }

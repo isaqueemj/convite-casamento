@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS confirmacoes (
     email TEXT DEFAULT '',
     observacoes TEXT DEFAULT '',
     leitura_confirmada INTEGER DEFAULT 1,
-    validado INTEGER NOT NULL DEFAULT 0,          -- 1 quando conferido/validado pelos noivos no painel ADM
+    validado INTEGER NOT NULL DEFAULT 0,          -- 1 quando aprovado/conferido pelos noivos no painel ADM
+    status_aprovacao TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'aprovado' ou 'recusado'
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT NOT NULL DEFAULT ''
 );

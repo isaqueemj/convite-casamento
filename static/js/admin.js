@@ -99,6 +99,21 @@ document.addEventListener("DOMContentLoaded", () => {
         if (elVal) elVal.textContent = stats.confirmacoes_validadas ?? 0;
         if (elTotConf) elTotConf.textContent = stats.total_confirmacoes ?? 0;
 
+        const elPend = document.getElementById("badgeCountPendentes");
+        const elAprov = document.getElementById("badgeCountAprovados");
+        const elRecus = document.getElementById("badgeCountRecusados");
+        if (elPend) elPend.textContent = stats.confirmacoes_pendentes ?? 0;
+        if (elAprov) elAprov.textContent = stats.confirmacoes_validadas ?? 0;
+        if (elRecus) elRecus.textContent = stats.confirmacoes_recusadas ?? 0;
+
+        const alertaSol = document.getElementById("alertaSolicitacoesPendentes");
+        if (alertaSol) {
+            const pendentes = stats.confirmacoes_pendentes || 0;
+            const qtdEl = document.getElementById("qtdSolicitacoesPendentes");
+            if (qtdEl) qtdEl.textContent = pendentes;
+            alertaSol.classList.toggle("d-none", pendentes === 0);
+        }
+
         const elFotosCasal = document.getElementById("countFotosCasal");
         const elFotosCas = document.getElementById("countFotosCasamento");
         if (elFotosCasal) elFotosCasal.textContent = stats.total_fotos_casal ?? 0;
@@ -154,14 +169,27 @@ document.addEventListener("DOMContentLoaded", () => {
                     badgeFaixa = `<span class="badge bg-info-subtle text-info-emphasis">Criança${textoIdade}</span>${regraBuffet}`;
                 }
 
-                const badgeValidacao =
-                    p.tipo === "Titular"
-                        ? p.validado
-                            ? `<button type="button" class="btn btn-sm btn-success py-0 px-2 btn-validar-conf" data-conf-id="${escaparHtml(p.registro_id)}" title="Clique para desmarcar"><i class="bi bi-check2-circle me-1"></i>Conferido</button>`
-                            : `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-validar-conf" data-conf-id="${escaparHtml(p.registro_id)}" title="Clique para marcar como conferido"><i class="bi bi-circle me-1"></i>Validar</button>`
-                        : p.validado
-                            ? '<span class="badge bg-success-subtle text-success-emphasis">Titular conferido</span>'
-                            : '<span class="badge bg-light text-muted border">Pendente</span>';
+                const st = p.status_aprovacao || (p.validado ? "aprovado" : "pendente");
+                let badgeValidacao = "";
+                if (p.tipo === "Titular") {
+                    if (st === "aprovado") {
+                        badgeValidacao = `<span class="badge bg-success"><i class="bi bi-check2-circle me-1"></i>Aprovado</span>`;
+                    } else if (st === "recusado") {
+                        badgeValidacao = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Recusado</span>`;
+                    } else {
+                        badgeValidacao = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Aguardando aprovação</span>`;
+                    }
+                    if (p.whatsapp_retorno_url) {
+                        badgeValidacao += ` <a href="${escaparHtml(p.whatsapp_retorno_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-0 px-2 ms-1" title="Enviar confirmação dos nomes aprovados no WhatsApp da pessoa"><i class="bi bi-whatsapp"></i></a>`;
+                    }
+                } else {
+                    badgeValidacao =
+                        st === "aprovado"
+                            ? '<span class="badge bg-success-subtle text-success-emphasis">Aprovado c/ titular</span>'
+                            : st === "recusado"
+                                ? '<span class="badge bg-danger-subtle text-danger-emphasis">Recusado</span>'
+                                : '<span class="badge bg-warning-subtle text-warning-emphasis">Pendente</span>';
+                }
 
                 const btnExcluir = p.acompanhante_id
                     ? `<button type="button" class="btn btn-sm btn-outline-danger btn-del-acomp"
@@ -413,8 +441,106 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function renderizarSolicitacoes() {
+        const container = document.getElementById("listaCardsConfirmacoes");
+        if (!container) return;
+        const lista = estado.confirmacoes || [];
+
+        if (lista.length === 0) {
+            container.innerHTML = `<div class="col-12 text-center py-4 text-muted">Nenhuma solicitação de confirmação recebida até o momento.</div>`;
+            return;
+        }
+
+        container.innerHTML = lista
+            .map((c) => {
+                const st = c.status_aprovacao || (c.validado ? "aprovado" : "pendente");
+                const badgeStatus =
+                    st === "aprovado"
+                        ? '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Acesso Aprovado</span>'
+                        : st === "recusado"
+                            ? '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Acesso Recusado</span>'
+                            : '<span class="badge bg-warning text-dark"><i class="bi bi-bell-fill me-1"></i>Pendente de Aprovação</span>';
+
+                const acompsHtml =
+                    (c.acompanhantes || []).length === 0
+                        ? '<div class="small text-muted fst-italic">Sem acompanhantes (apenas o titular).</div>'
+                        : `<div class="small fw-semibold text-muted mb-1">Acompanhantes incluídos no pedido (remova quem não for convidado antes de aprovar):</div>` +
+                          c.acompanhantes
+                              .map((a) => {
+                                  const detIdade =
+                                      a.faixa_etaria === "Criança" && a.idade !== null && a.idade !== undefined
+                                          ? ` (${a.idade} ${Number(a.idade) === 1 ? "ano" : "anos"})`
+                                          : "";
+                                  return `
+                                    <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-white mb-1">
+                                        <div class="small">
+                                            <i class="bi bi-person-check text-gold me-1"></i>
+                                            <strong>${escaparHtml(a.nome)}</strong>
+                                            <span class="text-muted">(${escaparHtml(a.parentesco)} - ${escaparHtml(a.faixa_etaria)}${detIdade})</span>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del-acomp-card"
+                                                data-conf-id="${escaparHtml(c.id)}" data-acomp-id="${escaparHtml(a.id)}" data-nome="${escaparHtml(a.nome)}"
+                                                title="Remover apenas esta pessoa da confirmação">
+                                            <i class="bi bi-person-dash me-1"></i>Remover
+                                        </button>
+                                    </div>`;
+                              })
+                              .join("");
+
+                const obsHtml = c.observacoes
+                    ? `<div class="small text-muted mt-2"><i class="bi bi-chat-left-text me-1"></i><strong>Obs:</strong> ${escaparHtml(c.observacoes)}</div>`
+                    : "";
+
+                const btnWaDireto = c.whatsapp_retorno_url
+                    ? `<a href="${escaparHtml(c.whatsapp_retorno_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success">
+                           <i class="bi bi-whatsapp me-1"></i>Reenviar WhatsApp com Nomes Liberados
+                       </a>`
+                    : "";
+
+                return `
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between ${st === "pendente" ? "bg-warning-subtle border-warning" : "bg-light"}">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <div class="fw-bold fs-6">${escaparHtml(c.nome)} <span class="badge bg-dark">Titular</span></div>
+                                        <div class="small text-muted"><i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(c.telefone)}</div>
+                                    </div>
+                                    ${badgeStatus}
+                                </div>
+                                <div class="my-2">
+                                    ${acompsHtml}
+                                </div>
+                                ${obsHtml}
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2 pt-3 mt-2 border-top">
+                                <button type="button" class="btn btn-sm btn-success flex-grow-1 btn-acao-solicitacao"
+                                        data-conf-id="${escaparHtml(c.id)}" data-acao="aprovar" data-abrir-wa="1">
+                                    <i class="bi bi-check2-circle me-1"></i>Aprovar e Avisar no WhatsApp
+                                </button>
+                                ${
+                                    st !== "recusado"
+                                        ? `<button type="button" class="btn btn-sm btn-outline-danger btn-acao-solicitacao"
+                                                   data-conf-id="${escaparHtml(c.id)}" data-acao="recusar" data-nome="${escaparHtml(c.nome)}">
+                                               <i class="bi bi-x-circle me-1"></i>Recusar Acesso
+                                           </button>`
+                                        : `<button type="button" class="btn btn-sm btn-outline-secondary btn-acao-solicitacao"
+                                                   data-conf-id="${escaparHtml(c.id)}" data-acao="pendente">
+                                               Reabrir
+                                           </button>`
+                                }
+                                ${st === "aprovado" ? btnWaDireto : ""}
+                            </div>
+                        </div>
+                    </div>`;
+            })
+            .join("");
+    }
+
     function renderizarTudo() {
         atualizarCards(estado.stats || {});
+        renderizarSolicitacoes();
         renderizarConvidados();
         renderizarPresentes();
         renderizarPadrinhos();
@@ -439,6 +565,54 @@ document.addEventListener("DOMContentLoaded", () => {
     // =========================================================
     inputBusca.addEventListener("input", renderizarConvidados);
     document.getElementById("btnAtualizarDados").addEventListener("click", () => carregarDados(true));
+
+    const listaCardsConfirmacoes = document.getElementById("listaCardsConfirmacoes");
+    if (listaCardsConfirmacoes) {
+        listaCardsConfirmacoes.addEventListener("click", async (event) => {
+            const btnRemAcomp = event.target.closest(".btn-del-acomp-card");
+            if (btnRemAcomp) {
+                const { confId, acompId, nome } = btnRemAcomp.dataset;
+                if (!confirm(`Remover "${nome}" desta solicitação? Somente os nomes que permanecerem serão incluídos na mensagem de confirmação.`)) return;
+                const { ok, data } = await api(`/api/admin/confirmacoes/${confId}/acompanhantes/${acompId}`, { method: "DELETE" });
+                ok
+                    ? aplicarResumo(data, `"${nome}" foi removido da lista deste convidado.`)
+                    : window.showToast(data.erro || "Erro ao remover acompanhante.", "danger");
+                return;
+            }
+
+            const btnAcao = event.target.closest(".btn-acao-solicitacao");
+            if (btnAcao) {
+                const { confId, acao, abrirWa, nome } = btnAcao.dataset;
+                if (acao === "recusar" && !confirm(`Recusar o acesso à lista de convidados para "${nome}"?`)) return;
+
+                btnAcao.disabled = true;
+                const { ok, data } = await apiJson(`/api/admin/confirmacoes/${confId}/validar`, "POST", { acao });
+                btnAcao.disabled = false;
+
+                if (!ok) {
+                    window.showToast(data.erro || "Erro ao atualizar solicitação.", "danger");
+                    return;
+                }
+
+                aplicarResumo(
+                    data,
+                    acao === "aprovar"
+                        ? "Acesso aprovado! Abrindo WhatsApp do convidado com os nomes liberados..."
+                        : acao === "recusar"
+                            ? "Solicitação marcada como recusada."
+                            : "Solicitação reaberta."
+                );
+
+                if (acao === "aprovar" && abrirWa === "1" && data.whatsapp_retorno_url) {
+                    window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
+                } else if (acao === "recusar" && data.whatsapp_retorno_url) {
+                    if (confirm("Deseja enviar uma mensagem no WhatsApp informando ao convidado que a lista está encerrada?")) {
+                        window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
+                    }
+                }
+            }
+        });
+    }
 
     document.getElementById("tbodyConvidados").addEventListener("click", async (event) => {
         const btnValidar = event.target.closest(".btn-validar-conf");

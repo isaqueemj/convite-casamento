@@ -558,7 +558,12 @@ def init_db():
         _garantir_coluna(conn, "confirmacoes", "telefone_digitos", "TEXT NOT NULL DEFAULT ''")
         _garantir_coluna(conn, "confirmacoes", "atualizado_em", "TEXT NOT NULL DEFAULT ''")
         _garantir_coluna(conn, "confirmacoes", "validado", "INTEGER NOT NULL DEFAULT 0")
+        _garantir_coluna(conn, "confirmacoes", "status_aprovacao", "TEXT NOT NULL DEFAULT 'pendente'")
         _garantir_coluna(conn, "presentes", "cliques_loja", "INTEGER NOT NULL DEFAULT 0")
+
+        conn.execute(
+            "UPDATE confirmacoes SET status_aprovacao = 'aprovado' WHERE validado = 1 AND (status_aprovacao = '' OR status_aprovacao = 'pendente')"
+        )
 
         for row in conn.execute("SELECT id, telefone FROM confirmacoes WHERE telefone_digitos = ''").fetchall():
             try:
@@ -736,6 +741,48 @@ def preparar_foto(row):
     return item
 
 
+def montar_link_whatsapp_convidado(conf, acompanhantes, cfg, status_aprovacao="aprovado"):
+    """
+    Gera a mensagem e o link oficial https://wa.me/55DDDNUMERO?text=... para os noivos
+    enviarem o retorno ao número do convidado informando apenas os nomes aprovados
+    (ou informando caso o pedido tenha sido recusado).
+    """
+    digitos = re.sub(r"\D", "", str(conf["telefone_digitos"] or conf["telefone"] or ""))
+    if digitos.startswith("55") and len(digitos) in (12, 13):
+        digitos = digitos[2:]
+    wa_convidado = f"55{digitos}" if len(digitos) in (10, 11) else ""
+
+    if status_aprovacao == "recusado":
+        linhas = [
+            f"Olá, {conf['nome']}! Aqui são os noivos ({cfg['noivos']}).",
+            "Recebemos sua solicitação no site do nosso casamento, mas infelizmente nossa lista de convidados já está encerrada/limitada e não conseguiremos incluir novos acessos.",
+            "Agradecemos de coração pela compreensão e pelo carinho!",
+        ]
+    else:
+        nomes_liberados = [f"- {conf['nome']} (Titular)"]
+        for a in acompanhantes:
+            detalhe_idade = ""
+            if a["faixa_etaria"] == "Criança" and a.get("idade") is not None:
+                detalhe_idade = f" ({a['idade']} {'ano' if int(a['idade']) == 1 else 'anos'})"
+            nomes_liberados.append(f"- {a['nome']}{detalhe_idade}")
+
+        linhas = [
+            f"Olá, {conf['nome']}! Aqui são os noivos ({cfg['noivos']})!",
+            "Sua confirmação de presença foi *aprovada* em nossa lista de convidados!",
+            "",
+            "*Nomes confirmados e liberados para a festa:*",
+            *nomes_liberados,
+            "",
+            f"Data: {cfg['data_exibicao']} às {cfg['horario_exibicao']}",
+            f"Local: {cfg['local']} — {cfg['endereco']}",
+            "Nos vemos no nosso grande dia!",
+        ]
+
+    mensagem = "\n".join(linhas)
+    url = f"https://wa.me/{wa_convidado}?text={quote(mensagem)}" if wa_convidado else ""
+    return mensagem, url
+
+
 def montar_resumo_admin():
     with conexao() as conn:
         cfg = dict(carregar_config_casamento(conn))
@@ -770,14 +817,31 @@ def montar_resumo_admin():
     total_adultos = 0
     total_criancas = 0
     total_validados = 0
+    total_pendentes = 0
+    total_recusados = 0
 
     for c in confirmacoes:
-        total_adultos += 1
         duplicado = contagem_telefone.get(c["telefone_digitos"], 0) > 1
-        validado = bool(c["validado"])
-        if validado:
+        status_aprov = (c["status_aprovacao"] or ("aprovado" if c["validado"] else "pendente")).lower()
+        validado = status_aprov == "aprovado"
+        if status_aprov == "aprovado":
             total_validados += 1
+        elif status_aprov == "recusado":
+            total_recusados += 1
+        else:
+            total_pendentes += 1
+
         acomps_deste = acomp_por_conf.get(c["id"], [])
+        msg_retorno, url_retorno = montar_link_whatsapp_convidado(c, acomps_deste, cfg, status_aprov)
+
+        if status_aprov != "recusado":
+            total_adultos += 1
+            for a in acomps_deste:
+                if a["faixa_etaria"] == "Criança":
+                    total_criancas += 1
+                else:
+                    total_adultos += 1
+
         confirmacoes_lista.append(
             {
                 "id": c["id"],
@@ -786,10 +850,13 @@ def montar_resumo_admin():
                 "email": c["email"],
                 "observacoes": c["observacoes"],
                 "validado": validado,
+                "status_aprovacao": status_aprov,
                 "duplicado": duplicado,
                 "confirmado_em": c["criado_em"],
                 "atualizado_em": c["atualizado_em"],
                 "acompanhantes": acomps_deste,
+                "whatsapp_retorno_msg": msg_retorno,
+                "whatsapp_retorno_url": url_retorno,
             }
         )
         pessoas.append(
@@ -807,15 +874,13 @@ def montar_resumo_admin():
                 "observacoes": c["observacoes"],
                 "duplicado": duplicado,
                 "validado": validado,
+                "status_aprovacao": status_aprov,
+                "whatsapp_retorno_url": url_retorno,
                 "confirmado_em": c["criado_em"],
                 "atualizado_em": c["atualizado_em"],
             }
         )
         for a in acomps_deste:
-            if a["faixa_etaria"] == "Criança":
-                total_criancas += 1
-            else:
-                total_adultos += 1
             pessoas.append(
                 {
                     "registro_id": c["id"],
@@ -831,6 +896,8 @@ def montar_resumo_admin():
                     "observacoes": c["observacoes"],
                     "duplicado": duplicado,
                     "validado": validado,
+                    "status_aprovacao": status_aprov,
+                    "whatsapp_retorno_url": url_retorno,
                     "confirmado_em": c["criado_em"],
                     "atualizado_em": c["atualizado_em"],
                 }
@@ -864,11 +931,13 @@ def montar_resumo_admin():
 
     return {
         "stats": {
-            "total_pessoas": len(pessoas),
+            "total_pessoas": total_adultos + total_criancas,
             "total_adultos": total_adultos,
             "total_criancas": total_criancas,
             "total_confirmacoes": len(confirmacoes_lista),
             "confirmacoes_validadas": total_validados,
+            "confirmacoes_pendentes": total_pendentes,
+            "confirmacoes_recusadas": total_recusados,
             "presentes_disponiveis": disp,
             "presentes_escolhidos": esc,
             "confirmacoes_duplicadas": sum(1 for v in contagem_telefone.values() if v > 1),
@@ -953,7 +1022,9 @@ def confirmacao():
                 (conf["id"],),
             ).fetchall()
             existente = {
+                "id": conf["id"],
                 "nome": conf["nome"],
+                "status_aprovacao": (conf["status_aprovacao"] or ("aprovado" if conf["validado"] else "pendente")).lower(),
                 "confirmado_em": conf["criado_em"],
                 "observacoes": conf["observacoes"] or "",
                 "acompanhantes": [dict(a) for a in acomps],
@@ -1018,13 +1089,13 @@ def api_confirmar():
         if existente:
             conf_id = existente["id"]
             conn.execute(
-                "UPDATE confirmacoes SET nome = ?, telefone = ?, email = ?, observacoes = ?, atualizado_em = ? WHERE id = ?",
+                "UPDATE confirmacoes SET nome = ?, telefone = ?, email = ?, observacoes = ?, validado = 0, status_aprovacao = 'pendente', atualizado_em = ? WHERE id = ?",
                 (convidado["nome"], convidado["telefone"], convidado.get("email", ""), observacoes, agora, conf_id),
             )
             conn.execute("DELETE FROM acompanhantes WHERE confirmacao_id = ?", (conf_id,))
         else:
             cur = conn.execute(
-                "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada) VALUES (?, ?, ?, ?, ?, 1)",
+                "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado, status_aprovacao) VALUES (?, ?, ?, ?, ?, 1, 0, 'pendente')",
                 (convidado["nome"], convidado["telefone"], convidado["telefone_digitos"], convidado.get("email", ""), observacoes),
             )
             conf_id = cur.lastrowid
@@ -1036,13 +1107,13 @@ def api_confirmar():
 
     session["local_liberado"] = True
 
-    titulo = "Atualizo minha confirmação" if existente else "Confirmo minha presença"
+    titulo = "Atualizo minha solicitação de confirmação" if existente else "Solicito confirmação de presença"
     linhas = [
         f"Olá! {titulo} no casamento de {cfg['noivos']}!",
         f"Titular: {convidado['nome']} ({convidado['telefone']})",
     ]
     if acompanhantes:
-        linhas.append("Acompanhantes:")
+        linhas.append("Acompanhantes solicitados:")
         for a in acompanhantes:
             detalhe_idade = ""
             if a["faixa_etaria"] == "Criança" and a["idade"] is not None:
@@ -1050,6 +1121,7 @@ def api_confirmar():
             linhas.append(f"- {a['nome']} ({a['parentesco']} - {a['faixa_etaria']}{detalhe_idade})")
     if observacoes:
         linhas.append(f"Observações: {observacoes}")
+    linhas.append("\nAguardo a validação dos nomes na lista de convidados. Obrigado(a)!")
 
     mensagem_wa = "\n".join(linhas)
     wa_digits = re.sub(r"\D", "", str(cfg.get("whatsapp_noivos") or ""))
@@ -1827,11 +1899,12 @@ def api_admin_criar_confirmacao():
     observacoes = limpar_texto_longo(d.get("observacoes"), 500)
     acompanhantes = validar_acompanhantes(d.get("acompanhantes") or [], nome)
     validado = 1 if d.get("validado", True) else 0
+    status_aprov = "aprovado" if validado else "pendente"
 
     with conexao() as conn:
         cur = conn.execute(
-            "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado) VALUES (?, ?, ?, ?, ?, 1, ?)",
-            (nome, telefone, digitos, email, observacoes, validado),
+            "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado, status_aprovacao) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
+            (nome, telefone, digitos, email, observacoes, validado, status_aprov),
         )
         conf_id = cur.lastrowid
         conn.executemany(
@@ -1845,15 +1918,54 @@ def api_admin_criar_confirmacao():
 @app.route("/api/admin/confirmacoes/<int:conf_id>/validar", methods=["POST"])
 @admin_required
 def api_admin_validar_confirmacao(conf_id):
-    """Marca/desmarca uma confirmação como conferida/validada pelos noivos."""
+    """
+    Aprova (ou recusa/reabre) a solicitação de confirmação de presença e devolve o link
+    oficial do WhatsApp do convidado com a mensagem contendo apenas os nomes aprovados.
+    """
     d = request.get_json(silent=True) or {}
+    acao = (d.get("acao") or "").strip().lower()
     with conexao() as conn:
-        row = conn.execute("SELECT validado FROM confirmacoes WHERE id = ?", (conf_id,)).fetchone()
+        cfg = carregar_config_casamento(conn)
+        row = conn.execute("SELECT * FROM confirmacoes WHERE id = ?", (conf_id,)).fetchone()
         if not row:
             return erro_json("Confirmação não encontrada.", 404)
-        novo_status = 1 if d.get("validado") is True else (0 if d.get("validado") is False else (0 if row["validado"] else 1))
-        conn.execute("UPDATE confirmacoes SET validado = ? WHERE id = ?", (novo_status, conf_id))
-    return jsonify({"ok": True, "validado": bool(novo_status), "resumo": montar_resumo_admin()})
+
+        if acao == "recusar":
+            novo_validado = 0
+            novo_status = "recusado"
+        elif acao == "pendente":
+            novo_validado = 0
+            novo_status = "pendente"
+        elif acao == "aprovar" or d.get("validado") is True:
+            novo_validado = 1
+            novo_status = "aprovado"
+        elif d.get("validado") is False:
+            novo_validado = 0
+            novo_status = "pendente"
+        else:
+            novo_validado = 0 if row["validado"] else 1
+            novo_status = "aprovado" if novo_validado else "pendente"
+
+        conn.execute(
+            "UPDATE confirmacoes SET validado = ?, status_aprovacao = ? WHERE id = ?",
+            (novo_validado, novo_status, conf_id),
+        )
+        acomps = [
+            dict(a)
+            for a in conn.execute("SELECT * FROM acompanhantes WHERE confirmacao_id = ? ORDER BY id ASC", (conf_id,)).fetchall()
+        ]
+        msg_wa, url_wa = montar_link_whatsapp_convidado(row, acomps, cfg, novo_status)
+
+    return jsonify(
+        {
+            "ok": True,
+            "validado": bool(novo_validado),
+            "status_aprovacao": novo_status,
+            "whatsapp_retorno_msg": msg_wa,
+            "whatsapp_retorno_url": url_wa,
+            "resumo": montar_resumo_admin(),
+        }
+    )
 
 
 @app.route("/api/admin/fotos/upload", methods=["POST"])
