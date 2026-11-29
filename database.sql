@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS padrinhos (
     nome TEXT NOT NULL,
     papel TEXT NOT NULL DEFAULT 'Padrinho',       -- 'Padrinho', 'Madrinha' ou 'Casal de Padrinhos'
     par_nome TEXT DEFAULT '',
+    telefone TEXT NOT NULL DEFAULT '',
     usuario TEXT NOT NULL UNIQUE,                 -- sempre minúsculo (validado no app.py)
     senha_hash TEXT NOT NULL,                     -- hash Werkzeug (scrypt/pbkdf2)
     observacao TEXT DEFAULT '',

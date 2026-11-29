@@ -1552,6 +1552,16 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("padrinhoPar").value = p.par_nome || "";
             document.getElementById("padrinhoUsuario").value = p.usuario || "";
             document.getElementById("padrinhoObservacao").value = p.observacao || "";
+            if (padrinhoTelefoneConvidado) {
+                let telPad = p.telefone || "";
+                if (!telPad) {
+                    const matchPessoa = (estado.pessoas || []).find(
+                        (x) => (x.nome || "").toLowerCase() === (p.nome || "").toLowerCase() && x.telefone && x.telefone !== "Cadastro Manual"
+                    );
+                    if (matchPessoa) telPad = matchPessoa.telefone;
+                }
+                padrinhoTelefoneConvidado.value = telPad;
+            }
         }
         modalPadrinho.show();
     }
@@ -1676,6 +1686,19 @@ document.addEventListener("DOMContentLoaded", () => {
                     textoCancelar: "Fechar",
                     variante: "gold",
                     icone: "bi-stars text-gold",
+                    href: data.whatsapp_padrinho_url,
+                }
+            );
+        } else if (id && data.credenciais_alteradas && data.whatsapp_padrinho_url) {
+            const detSenha = data.senha_criada ? ` | Nova Senha: ${data.senha_criada}` : " (senha anterior mantida)";
+            await window.confirmarAcao(
+                `O acesso de ${payload.nome} foi atualizado!\nNovo Usuário: ${data.usuario}${detSenha}\n\nClique abaixo para enviar o novo Login/Senha no WhatsApp da pessoa.`,
+                {
+                    titulo: "Login / Senha Atualizados!",
+                    textoConfirmar: "Enviar Novo Login no WhatsApp",
+                    textoCancelar: "Fechar",
+                    variante: "gold",
+                    icone: "bi-whatsapp text-success",
                     href: data.whatsapp_padrinho_url,
                 }
             );

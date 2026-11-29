@@ -778,7 +778,6 @@
                     <div class="modal-body">
                         <form id="formCrudPadrinho" novalidate>
                             <input type="hidden" id="padrinhoId">
-                            <input type="hidden" id="padrinhoTelefoneConvidado">
 
                             <div class="mb-3" id="wrapSelectConvidadoPadrinho">
                                 <label for="selectConvidadoParaPadrinho" class="form-label fw-medium">
@@ -790,9 +789,17 @@
                                 <div class="form-text">Ao selecionar alguém da lista, o nome, usuário, senha e WhatsApp já são preparados automaticamente.</div>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="padrinhoNome" class="form-label fw-medium">Nome Completo <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control wedding-input" id="padrinhoNome" placeholder="Ex: Lucas & Mariana" required>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-7">
+                                    <label for="padrinhoNome" class="form-label fw-medium">Nome Completo <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control wedding-input" id="padrinhoNome" placeholder="Ex: Lucas & Mariana" required>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="padrinhoTelefoneConvidado" class="form-label fw-medium">
+                                        <i class="bi bi-whatsapp text-success me-1"></i>WhatsApp p/ Envio
+                                    </label>
+                                    <input type="text" class="form-control wedding-input" id="padrinhoTelefoneConvidado" placeholder="(45) 99999-9999">
+                                </div>
                             </div>
 
                             <div class="row g-2 mb-3">

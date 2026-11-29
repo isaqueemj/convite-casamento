@@ -693,6 +693,7 @@ def init_db():
         _garantir_coluna(conn, "confirmacoes", "card_fechado", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "presentes", "cliques_loja", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "recados", "telefone", "TEXT NOT NULL DEFAULT ''")
+        _garantir_coluna(conn, "padrinhos", "telefone", "TEXT NOT NULL DEFAULT ''")
 
         conn.execute(
             "UPDATE confirmacoes SET status_aprovacao = 'aprovado' WHERE validado = 1 AND (status_aprovacao = '' OR status_aprovacao = 'pendente')"
@@ -1119,6 +1120,7 @@ def montar_resumo_admin():
                 "nome": p["nome"],
                 "papel": p["papel"],
                 "par_nome": p["par_nome"],
+                "telefone": (p["telefone"] if "telefone" in p.keys() else "") or "",
                 "usuario": p["usuario"],
                 "observacao": p["observacao"],
                 "checklist": {k: bool(chk.get(k)) for k in CHECKLIST_CHAVES},
@@ -2050,27 +2052,62 @@ def _usuario_em_uso(conn, usuario, ignorar_id=None):
     return bool(conn.execute(sql, params).fetchone())
 
 
-def montar_link_whatsapp_padrinho(nome, papel, usuario, senha, telefone, cfg):
-    """Gera a mensagem e o link oficial https://wa.me/55DDDNUMERO?text=... para enviar o convite + login/senha ao padrinho."""
+def montar_link_whatsapp_padrinho(nome, papel, usuario, senha, telefone, cfg, atualizacao=False):
+    """Gera a mensagem e o link oficial https://wa.me/55DDDNUMERO?text=... para enviar o convite ou atualização de login/senha ao padrinho."""
     digitos = re.sub(r"\D", "", str(telefone or ""))
     if digitos.startswith("55") and len(digitos) in (12, 13):
         digitos = digitos[2:]
     wa_dest = f"55{digitos}" if len(digitos) in (10, 11) else ""
 
-    linhas = [
-        f"Olá, {nome}! Aqui são os noivos ({cfg['noivos']})!",
-        f"Temos a alegria de confirmar você como *{papel}* do nosso casamento em {cfg['data_exibicao']}!",
-        "",
-        "Criamos seu acesso exclusivo para a *Área dos Padrinhos* no nosso site (com paleta de cores, trajes, cronograma e mural):",
-        f"- *Usuário:* {usuario}",
-        f"- *Senha:* {senha}",
-        "",
-        "Acesse em: https://save-the-date-2027.com.br/padrinhos",
-        "Muito obrigado por fazer parte desse momento tão especial conosco!",
-    ]
+    if atualizacao:
+        linhas = [
+            f"Olá, {nome}! Aqui são os noivos ({cfg['noivos']})!",
+            "Seus dados de acesso para a *Área dos Padrinhos* no site do nosso casamento foram atualizados:",
+            "",
+            f"- *Novo Usuário:* {usuario}",
+        ]
+        if senha:
+            linhas.append(f"- *Nova Senha:* {senha}")
+        else:
+            linhas.append("- *Senha:* (mantida a sua senha atual)")
+        linhas.extend(
+            [
+                "",
+                "Acesse em: https://save-the-date-2027.com.br/padrinhos",
+                "Qualquer dúvida estamos por aqui!",
+            ]
+        )
+    else:
+        linhas = [
+            f"Olá, {nome}! Aqui são os noivos ({cfg['noivos']})!",
+            f"Temos a alegria de confirmar você como *{papel}* do nosso casamento em {cfg['data_exibicao']}!",
+            "",
+            "Criamos seu acesso exclusivo para a *Área dos Padrinhos* no nosso site (com paleta de cores, trajes, cronograma e mural):",
+            f"- *Usuário:* {usuario}",
+            f"- *Senha:* {senha}",
+            "",
+            "Acesse em: https://save-the-date-2027.com.br/padrinhos",
+            "Muito obrigado por fazer parte desse momento tão especial conosco!",
+        ]
     mensagem = "\n".join(linhas)
     url = f"https://wa.me/{wa_dest}?text={quote(mensagem)}" if wa_dest else ""
     return mensagem, url
+
+
+def _buscar_telefone_convidado_por_nome(conn, nome):
+    """Tenta localizar o telefone de um convidado titular ou acompanhante pelo nome caso o padrinho ainda não tenha telefone salvo."""
+    if not nome:
+        return ""
+    row = conn.execute("SELECT telefone FROM confirmacoes WHERE LOWER(nome) = LOWER(?) LIMIT 1", (nome,)).fetchone()
+    if row and row["telefone"] and row["telefone"] != "Cadastro Manual":
+        return row["telefone"]
+    row_ac = conn.execute(
+        "SELECT c.telefone FROM acompanhantes a JOIN confirmacoes c ON c.id = a.confirmacao_id WHERE LOWER(a.nome) = LOWER(?) LIMIT 1",
+        (nome,),
+    ).fetchone()
+    if row_ac and row_ac["telefone"] and row_ac["telefone"] != "Cadastro Manual":
+        return row_ac["telefone"]
+    return ""
 
 
 @app.route("/api/admin/padrinhos", methods=["POST"])
@@ -2081,13 +2118,15 @@ def api_admin_criar_padrinho():
     telefone = limpar_texto(d.get("telefone") or "", 40)
     with conexao() as conn:
         cfg = carregar_config_casamento(conn)
+        if not telefone:
+            telefone = _buscar_telefone_convidado_por_nome(conn, p["nome"])
         if _usuario_em_uso(conn, p["usuario"]):
             return erro_json(f"O usuário \"{p['usuario']}\" já está em uso por outro padrinho.")
         conn.execute(
-            "INSERT INTO padrinhos (nome, papel, par_nome, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?)",
-            (p["nome"], p["papel"], p["par_nome"], p["usuario"], generate_password_hash(p["senha"]), p["observacao"]),
+            "INSERT INTO padrinhos (nome, papel, par_nome, telefone, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (p["nome"], p["papel"], p["par_nome"], telefone, p["usuario"], generate_password_hash(p["senha"]), p["observacao"]),
         )
-    msg_wa, url_wa = montar_link_whatsapp_padrinho(p["nome"], p["papel"], p["usuario"], p["senha"], telefone, cfg)
+    msg_wa, url_wa = montar_link_whatsapp_padrinho(p["nome"], p["papel"], p["usuario"], p["senha"], telefone, cfg, atualizacao=False)
     return jsonify(
         {
             "ok": True,
@@ -2135,6 +2174,8 @@ def api_admin_promover_padrinho():
 
     with conexao() as conn:
         cfg = carregar_config_casamento(conn)
+        if not telefone:
+            telefone = _buscar_telefone_convidado_por_nome(conn, nome)
         usuario_final = usuario_bruto
         suf = 1
         while _usuario_em_uso(conn, usuario_final):
@@ -2145,11 +2186,11 @@ def api_admin_promover_padrinho():
         senha_final = validar_senha(senha_bruta, usuario_final)
 
         conn.execute(
-            "INSERT INTO padrinhos (nome, papel, par_nome, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?)",
-            (nome, papel, par_nome, usuario_final, generate_password_hash(senha_final), observacao),
+            "INSERT INTO padrinhos (nome, papel, par_nome, telefone, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (nome, papel, par_nome, telefone, usuario_final, generate_password_hash(senha_final), observacao),
         )
 
-    msg_wa, url_wa = montar_link_whatsapp_padrinho(nome, papel, usuario_final, senha_final, telefone, cfg)
+    msg_wa, url_wa = montar_link_whatsapp_padrinho(nome, papel, usuario_final, senha_final, telefone, cfg, atualizacao=False)
     return jsonify(
         {
             "ok": True,
@@ -2167,23 +2208,46 @@ def api_admin_promover_padrinho():
 @app.route("/api/admin/padrinhos/<int:padrinho_id>", methods=["PUT"])
 @admin_required
 def api_admin_editar_padrinho(padrinho_id):
-    p = _dados_padrinho(request.get_json(silent=True), exigir_senha=False)
+    d = request.get_json(silent=True) or {}
+    p = _dados_padrinho(d, exigir_senha=False)
+    telefone = limpar_texto(d.get("telefone") or "", 40)
     with conexao() as conn:
-        if not conn.execute("SELECT 1 FROM padrinhos WHERE id = ?", (padrinho_id,)).fetchone():
+        cfg = carregar_config_casamento(conn)
+        atual = conn.execute("SELECT * FROM padrinhos WHERE id = ?", (padrinho_id,)).fetchone()
+        if not atual:
             return erro_json("Padrinho não encontrado.", 404)
         if _usuario_em_uso(conn, p["usuario"], ignorar_id=padrinho_id):
             return erro_json(f"O usuário \"{p['usuario']}\" já pertence a outro padrinho.")
+
+        tel_atual = (atual["telefone"] if "telefone" in atual.keys() else "") or ""
+        tel_final = telefone or tel_atual or _buscar_telefone_convidado_por_nome(conn, p["nome"])
+        credenciais_alteradas = (p["usuario"] != (atual["usuario"] or "").lower()) or bool(p["senha"])
+
         if p["senha"]:
             conn.execute(
-                "UPDATE padrinhos SET nome = ?, papel = ?, par_nome = ?, usuario = ?, senha_hash = ?, observacao = ? WHERE id = ?",
-                (p["nome"], p["papel"], p["par_nome"], p["usuario"], generate_password_hash(p["senha"]), p["observacao"], padrinho_id),
+                "UPDATE padrinhos SET nome = ?, papel = ?, par_nome = ?, telefone = ?, usuario = ?, senha_hash = ?, observacao = ? WHERE id = ?",
+                (p["nome"], p["papel"], p["par_nome"], tel_final, p["usuario"], generate_password_hash(p["senha"]), p["observacao"], padrinho_id),
             )
         else:
             conn.execute(
-                "UPDATE padrinhos SET nome = ?, papel = ?, par_nome = ?, usuario = ?, observacao = ? WHERE id = ?",
-                (p["nome"], p["papel"], p["par_nome"], p["usuario"], p["observacao"], padrinho_id),
+                "UPDATE padrinhos SET nome = ?, papel = ?, par_nome = ?, telefone = ?, usuario = ?, observacao = ? WHERE id = ?",
+                (p["nome"], p["papel"], p["par_nome"], tel_final, p["usuario"], p["observacao"], padrinho_id),
             )
-    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+    msg_wa, url_wa = montar_link_whatsapp_padrinho(
+        p["nome"], p["papel"], p["usuario"], p["senha"] or "", tel_final, cfg, atualizacao=True
+    )
+    return jsonify(
+        {
+            "ok": True,
+            "credenciais_alteradas": credenciais_alteradas,
+            "usuario": p["usuario"],
+            "senha_criada": p["senha"] or "",
+            "whatsapp_padrinho_msg": msg_wa,
+            "whatsapp_padrinho_url": url_wa,
+            "resumo": montar_resumo_admin(),
+        }
+    )
 
 
 @app.route("/api/admin/padrinhos/<int:padrinho_id>", methods=["DELETE"])
