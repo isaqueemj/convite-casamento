@@ -367,7 +367,13 @@ main {
     color: var(--gold-dark);
 }
 
-/* Tabela de convidados centralizada e sem barra de rolagem horizontal */
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+/* Tabela de convidados centralizada no PC e em formato de Cards no Celular (sem barra de rolagem e sem estourar a tela) */
 .admin-table-convidados {
     width: 100%;
     table-layout: auto;
@@ -378,7 +384,66 @@ main {
     padding: 0.55rem 0.45rem;
     vertical-align: middle;
     font-size: 0.88rem;
-    word-break: break-word;
+}
+
+@media (max-width: 991.98px) {
+    .admin-table-convidados thead,
+    .admin-mobile-cards-table thead {
+        display: none;
+    }
+
+    .admin-table-convidados,
+    .admin-table-convidados tbody,
+    .admin-table-convidados tr,
+    .admin-table-convidados td,
+    .admin-mobile-cards-table,
+    .admin-mobile-cards-table tbody,
+    .admin-mobile-cards-table tr,
+    .admin-mobile-cards-table td {
+        display: block;
+        width: 100% !important;
+    }
+
+    .admin-table-convidados tr.admin-convidado-row,
+    .admin-mobile-cards-table tr.admin-mobile-card-row {
+        background-color: #ffffff;
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+        margin-bottom: 0.85rem;
+        padding: 0.5rem 0.85rem;
+        box-shadow: 0 4px 12px rgba(46, 41, 37, 0.04);
+    }
+
+    .admin-table-convidados tr.admin-convidado-row td,
+    .admin-mobile-cards-table tr.admin-mobile-card-row td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.45rem 0;
+        border-bottom: 1px dashed var(--border-soft);
+        text-align: right !important;
+        white-space: normal !important;
+        word-break: normal !important;
+    }
+
+    .admin-table-convidados tr.admin-convidado-row td:last-child,
+    .admin-mobile-cards-table tr.admin-mobile-card-row td:last-child {
+        border-bottom: none;
+        padding-top: 0.65rem;
+    }
+
+    .admin-table-convidados tr.admin-convidado-row td::before,
+    .admin-mobile-cards-table tr.admin-mobile-card-row td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
 }
 
 /* Destaque Verde Oliva (#6B7B54) para Padrinhos (número e tipo) */

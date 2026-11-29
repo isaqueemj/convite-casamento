@@ -313,17 +313,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 const numBadge = `<span class="badge rounded-pill ${classeNumero} text-white" style="background-color: ${corNumero};">#${escaparHtml(p.numero_convidado || "-")}</span>`;
 
                 return `
-                    <tr>
-                        <td>${numBadge}</td>
-                        <td class="fw-medium text-start">${escaparHtml(p.nome)}${emailLinha}</td>
-                        <td>${badgeTipo}</td>
-                        <td>${escaparHtml(p.parentesco)}</td>
-                        <td>${escaparHtml(p.vinculado_a)}</td>
-                        <td>${badgeFaixa}</td>
-                        <td>${escaparHtml(p.telefone)}</td>
-                        <td>${badgeValidacao}</td>
-                        <td class="small text-muted">${escaparHtml(p.observacoes || "-")}</td>
-                        <td class="text-nowrap">${btnPadrinho}${btnEditar}${btnExcluir}</td>
+                    <tr class="admin-convidado-row">
+                        <td data-label="Nº">${numBadge}</td>
+                        <td data-label="Nome" class="fw-medium text-md-start">${escaparHtml(p.nome)}${emailLinha}</td>
+                        <td data-label="Tipo">${badgeTipo}</td>
+                        <td data-label="Parentesco">${escaparHtml(p.parentesco)}</td>
+                        <td data-label="Vinculado a">${escaparHtml(p.vinculado_a)}</td>
+                        <td data-label="Faixa Etária">${badgeFaixa}</td>
+                        <td data-label="Telefone" class="text-nowrap">${escaparHtml(p.telefone)}</td>
+                        <td data-label="Conferência">${badgeValidacao}</td>
+                        <td data-label="Observações" class="small text-muted">${escaparHtml(p.observacoes || "-")}</td>
+                        <td data-label="Ações" class="text-nowrap">${btnPadrinho}${btnEditar}${btnExcluir}</td>
                     </tr>`;
             })
             .join("");
@@ -366,9 +366,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     : "";
 
                 return `
-                    <tr>
-                        <td>
-                            <div class="d-flex align-items-center gap-2">
+                    <tr class="admin-mobile-card-row">
+                        <td data-label="Presente">
+                            <div class="d-flex align-items-center gap-2 text-start">
                                 <img src="${escaparHtml(item.imagem_src || window.FALLBACK_GIFT_SVG)}" alt="${escaparHtml(item.nome)}"
                                      class="admin-gift-thumb" data-fallback="gift" referrerpolicy="no-referrer" loading="lazy">
                                 <div>
@@ -377,11 +377,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 </div>
                             </div>
                         </td>
-                        <td class="fw-semibold text-nowrap">${formatarMoeda(item.valor)}</td>
-                        <td>${loja}</td>
-                        <td>${statusBadge}</td>
-                        <td>${quemPresenteou}</td>
-                        <td class="text-end text-nowrap">
+                        <td data-label="Valor" class="fw-semibold text-nowrap">${formatarMoeda(item.valor)}</td>
+                        <td data-label="Loja">${loja}</td>
+                        <td data-label="Status">${statusBadge}</td>
+                        <td data-label="Presenteado por">${quemPresenteou}</td>
+                        <td data-label="Ações" class="text-end text-nowrap">
                             ${btnLiberar}
                             <button type="button" class="btn btn-sm btn-outline-secondary btn-editar-presente" data-id="${escaparHtml(item.id)}" title="Editar">
                                 <i class="bi bi-pencil"></i></button>
@@ -410,14 +410,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 const corChk = feitos === total ? "bg-success" : feitos > 0 ? "bg-warning text-dark" : "bg-light text-dark border";
 
                 return `
-                    <tr>
-                        <td class="fw-medium">${escaparHtml(p.nome)}</td>
-                        <td>${escaparHtml(p.papel)}</td>
-                        <td>${escaparHtml(p.par_nome || "-")}</td>
-                        <td><code>${escaparHtml(p.usuario)}</code></td>
-                        <td><span class="badge ${corChk}">${feitos}/${total}</span></td>
-                        <td class="small text-muted">${escaparHtml(p.ultimo_acesso || "Nunca acessou")}</td>
-                        <td class="text-end text-nowrap">
+                    <tr class="admin-mobile-card-row">
+                        <td data-label="Nome" class="fw-medium">${escaparHtml(p.nome)}</td>
+                        <td data-label="Papel">${escaparHtml(p.papel)}</td>
+                        <td data-label="Par no Altar">${escaparHtml(p.par_nome || "-")}</td>
+                        <td data-label="Login"><code>${escaparHtml(p.usuario)}</code></td>
+                        <td data-label="Checklist"><span class="badge ${corChk}">${feitos}/${total}</span></td>
+                        <td data-label="Último Acesso" class="small text-muted">${escaparHtml(p.ultimo_acesso || "Nunca acessou")}</td>
+                        <td data-label="Ações" class="text-end text-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-secondary btn-editar-padrinho" data-id="${escaparHtml(p.id)}" title="Editar">
                                 <i class="bi bi-pencil"></i></button>
                             <button type="button" class="btn btn-sm btn-outline-danger btn-excluir-padrinho" data-id="${escaparHtml(p.id)}"
@@ -501,15 +501,15 @@ document.addEventListener("DOMContentLoaded", () => {
                     : "";
 
                 return `
-                    <tr>
-                        <td class="text-nowrap">
+                    <tr class="admin-mobile-card-row">
+                        <td data-label="Autor" class="text-nowrap">
                             <div class="fw-medium">${escaparHtml(r.nome)}</div>
                             ${telHtml}
                         </td>
-                        <td class="small fst-italic">"${escaparHtml(r.mensagem)}"</td>
-                        <td class="small text-muted text-nowrap">${escaparHtml(r.criado_em || "")}</td>
-                        <td>${badgeStatus}</td>
-                        <td class="text-end text-nowrap">
+                        <td data-label="Mensagem" class="small fst-italic">"${escaparHtml(r.mensagem)}"</td>
+                        <td data-label="Data" class="small text-muted text-nowrap">${escaparHtml(r.criado_em || "")}</td>
+                        <td data-label="Status">${badgeStatus}</td>
+                        <td data-label="Ações" class="text-end text-nowrap">
                             ${btnStatus}
                             <button type="button" class="btn btn-sm btn-outline-danger btn-excluir-recado ms-1" data-id="${escaparHtml(r.id)}" data-nome="${escaparHtml(r.nome)}" title="Excluir permanentemente">
                                 <i class="bi bi-trash"></i>
