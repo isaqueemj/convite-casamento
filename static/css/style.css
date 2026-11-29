@@ -367,6 +367,20 @@ main {
     color: var(--gold-dark);
 }
 
+/* Tabela de convidados centralizada e sem barra de rolagem horizontal */
+.admin-table-convidados {
+    width: 100%;
+    table-layout: auto;
+}
+
+.admin-table-convidados th,
+.admin-table-convidados td {
+    padding: 0.55rem 0.45rem;
+    vertical-align: middle;
+    font-size: 0.88rem;
+    word-break: break-word;
+}
+
 .admin-gift-thumb {
     width: 48px;
     height: 48px;

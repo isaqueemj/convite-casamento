@@ -236,29 +236,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
             form.classList.add("d-none");
             painelSucesso.classList.remove("d-none");
-            document.getElementById("waMensagemTexto").textContent = data.mensagem_whatsapp;
-            document.getElementById("btnAbrirWhatsappNovamente").href = data.whatsapp_url;
-            document.getElementById("btnIrPresentesAgora").href = data.redirect_url;
+            const btnWa = document.getElementById("btnAbrirWhatsappNovamente");
+            if (btnWa) btnWa.href = data.whatsapp_url;
 
-            document.getElementById("btnCopiarMensagem").addEventListener("click", async () => {
-                await copiarTexto(data.mensagem_whatsapp);
-                window.showToast("Mensagem copiada! Agora você pode colar no WhatsApp ou grupo.", "success");
-            });
-
-            // Em celulares, window.open após await fetch é bloqueado pelo navegador.
-            // Tentamos abrir em nova aba e, se o bloqueador impedir (ou em dispositivos móveis),
-            // redirecionamos diretamente para a URL oficial https://wa.me/55...
-            const ehMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-            if (ehMobile) {
-                setTimeout(() => {
-                    window.location.href = data.whatsapp_url;
-                }, 400);
-            } else {
-                const popup = window.open(data.whatsapp_url, "_blank", "noopener,noreferrer");
-                if (!popup) {
-                    window.location.href = data.whatsapp_url;
+            // Exibe um pop-up elegante sem tirar a pessoa da página do site!
+            // Ao clicar no botão de confirmação do modal (que possui href + target="_blank"),
+            // o WhatsApp abre em outra aba/aplicativo mantendo o site aberto atrás.
+            await window.confirmarAcao(
+                "Sua solicitação de presença foi registrada com sucesso! Toque em \"Enviar no WhatsApp\" para encaminhar sua confirmação aos noivos e aguarde o retorno deles com a liberação do seu acesso.",
+                {
+                    titulo: "Solicitação Registrada!",
+                    textoConfirmar: "Enviar no WhatsApp",
+                    textoCancelar: "Fechar",
+                    variante: "gold",
+                    icone: "bi-whatsapp text-success",
+                    href: data.whatsapp_url,
                 }
-            }
+            );
         } catch (err) {
             erroBox.textContent = err.message;
             erroBox.classList.remove("d-none");

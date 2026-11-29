@@ -117,35 +117,26 @@
                         <div class="success-icon-circle mx-auto mb-3">
                             <i class="bi bi-heart-fill"></i>
                         </div>
-                        <h3 class="section-title mb-2">Solicitação Enviada aos Noivos!</h3>
+                        <h3 class="section-title mb-2">Solicitação Recebida com Carinho!</h3>
                         <p class="text-muted mb-3">
-                            Seu pedido de inclusão na lista de convidados foi registrado e enviado para validação dos noivos. Assim que eles aprovarem seu acesso, você receberá a confirmação oficial no seu WhatsApp e poderá acessar a <strong>Localização do Evento</strong>, a <strong>Lista de Presentes</strong>, as <strong>Fotos</strong> e o <strong>Mural de Recados</strong> usando seu nome e telefone!
+                            Seu pedido de inclusão na lista de convidados foi registrado no sistema. Clique no botão abaixo para notificar os noivos no WhatsApp; assim que eles validarem sua confirmação, você receberá uma mensagem e o seu acesso completo ao site será liberado!
                         </p>
 
-                        <!-- Aviso de localização aguardando aprovação -->
-                        <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle text-start mb-3">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-lock-fill text-gold fs-4"></i>
+                        <div class="p-3 rounded-3 bg-light border text-start mb-4 mx-auto" style="max-width: 520px;">
+                            <div class="d-flex align-items-center gap-3">
+                                <i class="bi bi-shield-check text-gold fs-3"></i>
                                 <div class="small">
-                                    <div class="fw-semibold text-dark">Acesso e Localização Aguardando Liberação</div>
-                                    <div class="text-muted">Por segurança e organização da festa, o endereço completo e as demais abas do site são liberados assim que os noivos validarem sua confirmação.</div>
+                                    <div class="fw-semibold text-dark">Como funciona o seu acesso</div>
+                                    <div class="text-muted">Seu <strong>Nome</strong> e <strong>WhatsApp</strong> funcionam como seu login. Após a aprovação dos noivos, a Localização, a Lista de Presentes, as Fotos e o Mural serão liberados automaticamente.</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="wa-preview-box text-start p-3 mb-3">
-                            <div class="small fw-semibold text-muted mb-1">Mensagem pronta para WhatsApp / Grupo:</div>
-                            <pre id="waMensagemTexto" class="mb-0 small"></pre>
-                        </div>
-
                         <div class="d-flex flex-wrap justify-content-center gap-2">
-                            <a id="btnAbrirWhatsappNovamente" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success">
-                                <i class="bi bi-whatsapp me-1"></i>Abrir WhatsApp
+                            <a id="btnAbrirWhatsappNovamente" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-gold px-4 rounded-pill">
+                                <i class="bi bi-whatsapp me-1"></i>Notificar Noivos no WhatsApp
                             </a>
-                            <button type="button" id="btnCopiarMensagem" class="btn btn-outline-secondary">
-                                <i class="bi bi-clipboard me-1"></i>Copiar mensagem
-                            </button>
-                            <a id="btnIrPresentesAgora" href="{{ url_for('index') }}" class="btn btn-outline-gold">
+                            <a id="btnIrPresentesAgora" href="{{ url_for('index') }}" class="btn btn-outline-secondary px-4 rounded-pill">
                                 Voltar ao Convite
                             </a>
                         </div>

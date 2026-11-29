@@ -275,6 +275,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 : '<span class="badge bg-warning-subtle text-warning-emphasis">Pendente</span>';
                 }
 
+                const btnPadrinho = `<button type="button" class="btn btn-sm btn-outline-gold btn-promover-padrinho-rapido me-1"
+                    data-conf-id="${escaparHtml(p.registro_id)}"
+                    data-acomp-id="${escaparHtml(p.acompanhante_id ?? "")}"
+                    title="Promover a Padrinho / Madrinha e enviar Login no WhatsApp">
+                    <i class="bi bi-stars"></i>
+                </button>`;
+
                 const btnEditar = `<button type="button" class="btn btn-sm btn-outline-secondary btn-edit-convidado me-1"
                     data-conf-id="${escaparHtml(p.registro_id)}"
                     data-acomp-id="${escaparHtml(p.acompanhante_id ?? "")}"
@@ -295,16 +302,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 return `
                     <tr>
-                        <td class="text-nowrap">${numBadge}</td>
-                        <td class="fw-medium">${escaparHtml(p.nome)}${emailLinha}</td>
+                        <td>${numBadge}</td>
+                        <td class="fw-medium text-start">${escaparHtml(p.nome)}${emailLinha}</td>
                         <td>${badgeTipo}</td>
                         <td>${escaparHtml(p.parentesco)}</td>
                         <td>${escaparHtml(p.vinculado_a)}</td>
                         <td>${badgeFaixa}</td>
-                        <td class="text-nowrap">${escaparHtml(p.telefone)}</td>
+                        <td>${escaparHtml(p.telefone)}</td>
                         <td>${badgeValidacao}</td>
                         <td class="small text-muted">${escaparHtml(p.observacoes || "-")}</td>
-                        <td class="text-end text-nowrap">${btnEditar}${btnExcluir}</td>
+                        <td class="text-nowrap">${btnPadrinho}${btnEditar}${btnExcluir}</td>
                     </tr>`;
             })
             .join("");
@@ -740,7 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                                Reabrir
                                            </button>`
                                 }
-                                ${st === "aprovado" ? btnWaDireto : ""}
+                                ${st === "aprovado" || st === "recusado" ? btnWaDireto : ""}
                             </div>
                         </div>
                     </div>`;
@@ -866,7 +873,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (editFaixaAcomp) editFaixaAcomp.addEventListener("change", atualizarVisibilidadeIdadeEdit);
 
-    function abrirModalEditarConvidado(confId, acompId = "") {
+    const checkPromoverPadrinho = document.getElementById("checkPromoverPadrinho");
+    const boxCamposPromoverPadrinho = document.getElementById("boxCamposPromoverPadrinho");
+    if (checkPromoverPadrinho && boxCamposPromoverPadrinho) {
+        checkPromoverPadrinho.addEventListener("change", () => {
+            boxCamposPromoverPadrinho.classList.toggle("d-none", !checkPromoverPadrinho.checked);
+        });
+    }
+
+    function abrirModalEditarConvidado(confId, acompId = "", marcarPromover = false) {
         if (!modalEditarConvidado) return;
         erroEditarConvidado.classList.add("d-none");
         document.getElementById("editConfId").value = confId;
@@ -878,10 +893,21 @@ document.addEventListener("DOMContentLoaded", () => {
         const grupoTitular = document.getElementById("grupoCamposTitular");
         const grupoAcomp = document.getElementById("grupoCamposAcompanhante");
 
+        if (checkPromoverPadrinho && boxCamposPromoverPadrinho) {
+            checkPromoverPadrinho.checked = !!marcarPromover;
+            boxCamposPromoverPadrinho.classList.toggle("d-none", !marcarPromover);
+            document.getElementById("promoverWhatsappPadrinho").value =
+                conf.telefone && conf.telefone !== "Cadastro Manual" ? conf.telefone : "";
+            document.getElementById("promoverParPadrinho").value = "";
+            document.getElementById("promoverObsPadrinho").value = "";
+        }
+
         if (acompId) {
             const acomp = (conf.acompanhantes || []).find((a) => String(a.id) === String(acompId));
             if (!acomp) return;
-            document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Acompanhante";
+            document.getElementById("modalEditarConvidadoLabel").textContent = marcarPromover
+                ? "Promover Acompanhante a Padrinho"
+                : "Editar Acompanhante";
             document.getElementById("editNomeConvidado").value = acomp.nome || "";
             const parAtual = acomp.parentesco || "Outro";
             if (PARENTESCOS_PADRAO_ADM.includes(parAtual)) {
@@ -898,7 +924,9 @@ document.addEventListener("DOMContentLoaded", () => {
             atualizarVisibilidadeParentescoEdit();
             atualizarVisibilidadeIdadeEdit();
         } else {
-            document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Convidado Titular";
+            document.getElementById("modalEditarConvidadoLabel").textContent = marcarPromover
+                ? "Promover Convidado a Padrinho"
+                : "Editar Convidado Titular";
             document.getElementById("editNomeConvidado").value = conf.nome || "";
             document.getElementById("editTelefoneConvidado").value = conf.telefone === "Cadastro Manual" ? "" : conf.telefone || "";
             document.getElementById("editEmailConvidado").value = conf.email || "";
@@ -950,12 +978,63 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
             }
 
-            btn.disabled = false;
             if (!resp.ok) {
+                btn.disabled = false;
                 return mostrarErro(erroEditarConvidado, resp.data.erro || "Erro ao salvar alterações.");
             }
+
+            const promoverAtivo = checkPromoverPadrinho && checkPromoverPadrinho.checked;
+            if (!promoverAtivo) {
+                btn.disabled = false;
+                modalEditarConvidado.hide();
+                aplicarResumo(resp.data, "Dados do convidado atualizados com sucesso!");
+                return;
+            }
+
+            const telPadrinho =
+                (document.getElementById("promoverWhatsappPadrinho")?.value || "").trim() ||
+                (!acompId ? document.getElementById("editTelefoneConvidado").value.trim() : "");
+
+            const respPad = await apiJson("/api/admin/padrinhos/promover", "POST", {
+                nome,
+                papel: document.getElementById("promoverPapelPadrinho")?.value || "Padrinho",
+                par_nome: (document.getElementById("promoverParPadrinho")?.value || "").trim(),
+                observacao: (document.getElementById("promoverObsPadrinho")?.value || "").trim(),
+                telefone: telPadrinho,
+            });
+            btn.disabled = false;
+
+            if (!respPad.ok) {
+                return mostrarErro(erroEditarConvidado, respPad.data.erro || "Erro ao promover a padrinho.");
+            }
+
             modalEditarConvidado.hide();
-            aplicarResumo(resp.data, "Dados do convidado atualizados com sucesso!");
+            aplicarResumo(respPad.data, `${nome} foi promovido(a) a Padrinho/Madrinha!`);
+
+            if (respPad.data.whatsapp_padrinho_url) {
+                await window.confirmarAcao(
+                    `Acesso de ${nome} criado com sucesso!\nUsuário: ${respPad.data.usuario} | Senha: ${respPad.data.senha_criada}\n\nClique abaixo para enviar o convite oficial com Login e Senha no WhatsApp da pessoa.`,
+                    {
+                        titulo: "Padrinho Criado! Enviar no WhatsApp",
+                        textoConfirmar: "Enviar Login no WhatsApp",
+                        textoCancelar: "Fechar",
+                        variante: "gold",
+                        icone: "bi-stars text-gold",
+                        href: respPad.data.whatsapp_padrinho_url,
+                    }
+                );
+            } else {
+                await window.confirmarAcao(
+                    `Acesso de ${nome} criado com sucesso!\nUsuário: ${respPad.data.usuario} | Senha: ${respPad.data.senha_criada}`,
+                    {
+                        titulo: "Padrinho Criado!",
+                        textoConfirmar: "OK, Entendi",
+                        textoCancelar: "",
+                        variante: "gold",
+                        icone: "bi-stars text-gold",
+                    }
+                );
+            }
         });
     }
 
@@ -1044,9 +1123,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
 
                 if (acao === "aprovar" && abrirWa === "1" && data.whatsapp_retorno_url) {
-                    window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
+                    const popup = window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
+                    if (!popup) {
+                        await window.confirmarAcao(
+                            "Acesso aprovado! Clique abaixo para abrir o WhatsApp do convidado com os nomes liberados.",
+                            {
+                                titulo: "Enviar Confirmação no WhatsApp",
+                                textoConfirmar: "Abrir WhatsApp",
+                                textoCancelar: "Fechar",
+                                variante: "gold",
+                                icone: "bi-whatsapp text-success",
+                                href: data.whatsapp_retorno_url,
+                            }
+                        );
+                    }
                 } else if (acao === "recusar" && data.whatsapp_retorno_url) {
-                    const enviarMsg = await window.confirmarAcao(
+                    // Passamos href diretamente no botão "Enviar Mensagem" do modal para que o navegador NUNCA bloqueie o WhatsApp!
+                    await window.confirmarAcao(
                         "Deseja enviar uma mensagem no WhatsApp informando ao convidado que a lista está encerrada?",
                         {
                             titulo: "Avisar no WhatsApp",
@@ -1054,17 +1147,21 @@ document.addEventListener("DOMContentLoaded", () => {
                             textoCancelar: "Não Enviar",
                             variante: "gold",
                             icone: "bi-whatsapp text-success",
+                            href: data.whatsapp_retorno_url,
                         }
                     );
-                    if (enviarMsg) {
-                        window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
-                    }
                 }
             }
         });
     }
 
     document.getElementById("tbodyConvidados").addEventListener("click", async (event) => {
+        const btnPromoverRapido = event.target.closest(".btn-promover-padrinho-rapido");
+        if (btnPromoverRapido) {
+            abrirModalEditarConvidado(btnPromoverRapido.dataset.confId, btnPromoverRapido.dataset.acompId, true);
+            return;
+        }
+
         const btnEdit = event.target.closest(".btn-edit-convidado");
         if (btnEdit) {
             abrirModalEditarConvidado(btnEdit.dataset.confId, btnEdit.dataset.acompId);
@@ -1386,13 +1483,60 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // =========================================================
-    // Padrinhos — CRUD com validação
+    // Padrinhos — CRUD com validação e seleção direta da lista de convidados
     // =========================================================
+    const selectConvidadoParaPadrinho = document.getElementById("selectConvidadoParaPadrinho");
+    const wrapSelectConvidadoPadrinho = document.getElementById("wrapSelectConvidadoPadrinho");
+    const padrinhoTelefoneConvidado = document.getElementById("padrinhoTelefoneConvidado");
+
+    function gerarSenhaAleatoriaPadrinho() {
+        const alfabeto = "abcdefghjkmnpqrstuvwxyz23456789";
+        const valores = crypto.getRandomValues(new Uint32Array(8));
+        return Array.from(valores, (v) => alfabeto[v % alfabeto.length]).join("");
+    }
+
+    function popularSelectConvidadosPadrinho() {
+        if (!selectConvidadoParaPadrinho) return;
+        const pessoas = estado.pessoas || [];
+        const opcoes = ['<option value="">-- Escolha um convidado da lista (ou digite abaixo) --</option>'];
+        pessoas.forEach((p, idx) => {
+            const num = p.numero_convidado ? `#${p.numero_convidado} ` : "";
+            const vinculo = p.tipo === "Titular" ? "Titular" : `${p.parentesco} de ${p.vinculado_a}`;
+            const tel = p.telefone && p.telefone !== "Cadastro Manual" ? p.telefone : "";
+            opcoes.push(
+                `<option value="${idx}" data-nome="${escaparHtml(p.nome)}" data-telefone="${escaparHtml(tel)}">${num}${escaparHtml(p.nome)} (${escaparHtml(vinculo)}${tel ? " - " + escaparHtml(tel) : ""})</option>`
+            );
+        });
+        selectConvidadoParaPadrinho.innerHTML = opcoes.join("");
+    }
+
+    if (selectConvidadoParaPadrinho) {
+        selectConvidadoParaPadrinho.addEventListener("change", () => {
+            const opt = selectConvidadoParaPadrinho.options[selectConvidadoParaPadrinho.selectedIndex];
+            if (!opt || !opt.value) return;
+            const nomeSel = opt.dataset.nome || "";
+            const telSel = opt.dataset.telefone || "";
+            document.getElementById("padrinhoNome").value = nomeSel;
+            document.getElementById("padrinhoUsuario").value = sugerirUsuario(nomeSel);
+            if (padrinhoTelefoneConvidado) padrinhoTelefoneConvidado.value = telSel;
+            if (!inputSenhaPadrinho.value.trim()) {
+                inputSenhaPadrinho.value = gerarSenhaAleatoriaPadrinho();
+                inputSenhaPadrinho.type = "text";
+            }
+        });
+    }
+
     function abrirModalPadrinho(p = null) {
         formPadrinho.reset();
         erroPadrinho.classList.add("d-none");
         formPadrinho.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
         inputSenhaPadrinho.type = "password";
+        if (padrinhoTelefoneConvidado) padrinhoTelefoneConvidado.value = "";
+
+        if (wrapSelectConvidadoPadrinho) {
+            wrapSelectConvidadoPadrinho.classList.toggle("d-none", !!p);
+            if (!p) popularSelectConvidadosPadrinho();
+        }
 
         document.getElementById("padrinhoId").value = p ? p.id : "";
         document.getElementById("modalCrudPadrinhoLabel").textContent = p ? "Editar Padrinho / Madrinha" : "Novo Padrinho / Madrinha";
@@ -1492,6 +1636,7 @@ document.addEventListener("DOMContentLoaded", () => {
             usuario: campos.usuario.value.trim().toLowerCase(),
             senha: campos.senha.value,
             observacao: document.getElementById("padrinhoObservacao").value.trim(),
+            telefone: padrinhoTelefoneConvidado ? padrinhoTelefoneConvidado.value.trim() : "",
         };
 
         const falhar = (campo, msg) => {
@@ -1521,6 +1666,20 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!ok) return mostrarErro(erroPadrinho, data.erro || "Erro ao salvar padrinho.");
         modalPadrinho.hide();
         aplicarResumo(data, id ? "Padrinho atualizado!" : `Acesso criado! Login: ${payload.usuario}`);
+
+        if (!id && data.whatsapp_padrinho_url) {
+            await window.confirmarAcao(
+                `Acesso de ${payload.nome} criado com sucesso!\nUsuário: ${data.usuario} | Senha: ${data.senha_criada}\n\nClique abaixo para enviar o convite oficial com Login e Senha no WhatsApp da pessoa.`,
+                {
+                    titulo: "Padrinho Criado! Enviar no WhatsApp",
+                    textoConfirmar: "Enviar Login no WhatsApp",
+                    textoCancelar: "Fechar",
+                    variante: "gold",
+                    icone: "bi-stars text-gold",
+                    href: data.whatsapp_padrinho_url,
+                }
+            );
+        }
     });
 
     const btnAddPresentesCasa = document.getElementById("btnAddPresentesCasa");

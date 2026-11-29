@@ -2050,18 +2050,118 @@ def _usuario_em_uso(conn, usuario, ignorar_id=None):
     return bool(conn.execute(sql, params).fetchone())
 
 
+def montar_link_whatsapp_padrinho(nome, papel, usuario, senha, telefone, cfg):
+    """Gera a mensagem e o link oficial https://wa.me/55DDDNUMERO?text=... para enviar o convite + login/senha ao padrinho."""
+    digitos = re.sub(r"\D", "", str(telefone or ""))
+    if digitos.startswith("55") and len(digitos) in (12, 13):
+        digitos = digitos[2:]
+    wa_dest = f"55{digitos}" if len(digitos) in (10, 11) else ""
+
+    linhas = [
+        f"Olá, {nome}! Aqui são os noivos ({cfg['noivos']})!",
+        f"Temos a alegria de confirmar você como *{papel}* do nosso casamento em {cfg['data_exibicao']}!",
+        "",
+        "Criamos seu acesso exclusivo para a *Área dos Padrinhos* no nosso site (com paleta de cores, trajes, cronograma e mural):",
+        f"- *Usuário:* {usuario}",
+        f"- *Senha:* {senha}",
+        "",
+        "Acesse em: https://save-the-date-2027.com.br/padrinhos",
+        "Muito obrigado por fazer parte desse momento tão especial conosco!",
+    ]
+    mensagem = "\n".join(linhas)
+    url = f"https://wa.me/{wa_dest}?text={quote(mensagem)}" if wa_dest else ""
+    return mensagem, url
+
+
 @app.route("/api/admin/padrinhos", methods=["POST"])
 @admin_required
 def api_admin_criar_padrinho():
-    p = _dados_padrinho(request.get_json(silent=True), exigir_senha=True)
+    d = request.get_json(silent=True) or {}
+    p = _dados_padrinho(d, exigir_senha=True)
+    telefone = limpar_texto(d.get("telefone") or "", 40)
     with conexao() as conn:
+        cfg = carregar_config_casamento(conn)
         if _usuario_em_uso(conn, p["usuario"]):
             return erro_json(f"O usuário \"{p['usuario']}\" já está em uso por outro padrinho.")
         conn.execute(
             "INSERT INTO padrinhos (nome, papel, par_nome, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?)",
             (p["nome"], p["papel"], p["par_nome"], p["usuario"], generate_password_hash(p["senha"]), p["observacao"]),
         )
-    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+    msg_wa, url_wa = montar_link_whatsapp_padrinho(p["nome"], p["papel"], p["usuario"], p["senha"], telefone, cfg)
+    return jsonify(
+        {
+            "ok": True,
+            "usuario": p["usuario"],
+            "senha_criada": p["senha"],
+            "whatsapp_padrinho_msg": msg_wa,
+            "whatsapp_padrinho_url": url_wa,
+            "resumo": montar_resumo_admin(),
+        }
+    )
+
+
+@app.route("/api/admin/padrinhos/promover", methods=["POST"])
+@admin_required
+def api_admin_promover_padrinho():
+    """Promove um convidado da lista (titular ou acompanhante) a Padrinho/Madrinha, gerando login e senha + link do WhatsApp."""
+    import unicodedata
+
+    d = request.get_json(silent=True) or {}
+    nome = limpar_texto(d.get("nome"), 120)
+    if len(nome) < 2:
+        return erro_json("Informe o nome do convidado para promover a padrinho.")
+
+    papel = d.get("papel") or "Padrinho"
+    if papel == "Casal":
+        papel = "Casal de Padrinhos"
+    if papel not in PAPEIS_PADRINHO:
+        papel = "Padrinho"
+
+    par_nome = limpar_texto(d.get("par_nome"), 120)
+    observacao = limpar_texto_longo(d.get("observacao"), 500)
+    telefone = limpar_texto(d.get("telefone") or "", 40)
+
+    usuario_bruto = (d.get("usuario") or "").strip().lower()
+    if not usuario_bruto:
+        sem_acento = "".join(c for c in unicodedata.normalize("NFD", nome) if unicodedata.category(c) != "Mn")
+        usuario_bruto = re.sub(r"[^a-z0-9]+", ".", sem_acento.lower()).strip(".")[:26]
+        if len(usuario_bruto) < 3:
+            usuario_bruto = f"padrinho.{secrets.randbelow(900) + 100}"
+
+    senha_bruta = (d.get("senha") or "").strip()
+    if not senha_bruta:
+        alfabeto = "abcdefghjkmnpqrstuvwxyz23456789"
+        senha_bruta = "".join(secrets.choice(alfabeto) for _ in range(8))
+
+    with conexao() as conn:
+        cfg = carregar_config_casamento(conn)
+        usuario_final = usuario_bruto
+        suf = 1
+        while _usuario_em_uso(conn, usuario_final):
+            suf += 1
+            usuario_final = f"{usuario_bruto[:24]}.{suf}"
+
+        usuario_final = validar_usuario(usuario_final)
+        senha_final = validar_senha(senha_bruta, usuario_final)
+
+        conn.execute(
+            "INSERT INTO padrinhos (nome, papel, par_nome, usuario, senha_hash, observacao) VALUES (?, ?, ?, ?, ?, ?)",
+            (nome, papel, par_nome, usuario_final, generate_password_hash(senha_final), observacao),
+        )
+
+    msg_wa, url_wa = montar_link_whatsapp_padrinho(nome, papel, usuario_final, senha_final, telefone, cfg)
+    return jsonify(
+        {
+            "ok": True,
+            "nome": nome,
+            "papel": papel,
+            "usuario": usuario_final,
+            "senha_criada": senha_final,
+            "whatsapp_padrinho_msg": msg_wa,
+            "whatsapp_padrinho_url": url_wa,
+            "resumo": montar_resumo_admin(),
+        }
+    )
 
 
 @app.route("/api/admin/padrinhos/<int:padrinho_id>", methods=["PUT"])

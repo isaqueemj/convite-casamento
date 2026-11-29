@@ -23,9 +23,10 @@
     window.confirmarAcao = function (mensagem, opcoes = {}) {
         const titulo = opcoes.titulo || "Confirmação";
         const textoConfirmar = opcoes.textoConfirmar || "Confirmar";
-        const textoCancelar = opcoes.textoCancelar || "Cancelar";
+        const textoCancelar = opcoes.textoCancelar ?? "Cancelar";
         const variante = opcoes.variante || "gold"; // 'gold', 'danger', 'success', 'dark'
         const icone = opcoes.icone || (variante === "danger" ? "bi-exclamation-triangle-fill" : "bi-heart-fill");
+        const href = opcoes.href || "";
 
         return new Promise((resolve) => {
             let modalEl = document.getElementById("globalConfirmModal");
@@ -44,10 +45,10 @@
                                     <i id="globalConfirmIcon" class="bi bi-heart-fill"></i>
                                 </div>
                                 <h5 id="globalConfirmTitle" class="section-title fs-4 mb-2"></h5>
-                                <p id="globalConfirmMessage" class="text-muted small mb-4" style="line-height: 1.6;"></p>
-                                <div class="d-flex justify-content-center gap-2">
+                                <p id="globalConfirmMessage" class="text-muted small mb-4" style="line-height: 1.6; white-space: pre-line;"></p>
+                                <div class="d-flex justify-content-center flex-wrap gap-2">
                                     <button type="button" class="btn btn-outline-secondary px-4 rounded-pill" id="globalConfirmCancelBtn" data-bs-dismiss="modal"></button>
-                                    <button type="button" class="btn px-4 rounded-pill" id="globalConfirmOkBtn"></button>
+                                    <a class="btn px-4 rounded-pill text-decoration-none" id="globalConfirmOkBtn" role="button"></a>
                                 </div>
                             </div>
                         </div>
@@ -66,19 +67,30 @@
             titleEl.textContent = titulo;
             msgEl.textContent = mensagem;
             cancelBtn.textContent = textoCancelar;
+            cancelBtn.classList.toggle("d-none", textoCancelar === "" || textoCancelar === false);
             okBtn.textContent = textoConfirmar;
             iconEl.className = `bi ${icone}`;
 
+            if (href) {
+                okBtn.setAttribute("href", href);
+                okBtn.setAttribute("target", "_blank");
+                okBtn.setAttribute("rel", "noopener noreferrer");
+            } else {
+                okBtn.removeAttribute("href");
+                okBtn.removeAttribute("target");
+                okBtn.removeAttribute("rel");
+            }
+
             if (variante === "danger") {
-                okBtn.className = "btn btn-danger px-4 rounded-pill";
+                okBtn.className = "btn btn-danger px-4 rounded-pill text-decoration-none";
                 iconWrap.style.backgroundColor = "#fde8e8";
                 iconWrap.style.color = "#dc3545";
             } else if (variante === "success") {
-                okBtn.className = "btn btn-success px-4 rounded-pill";
+                okBtn.className = "btn btn-success px-4 rounded-pill text-decoration-none";
                 iconWrap.style.backgroundColor = "#e6f6ec";
                 iconWrap.style.color = "#198754";
             } else {
-                okBtn.className = "btn btn-gold px-4 rounded-pill";
+                okBtn.className = "btn btn-gold px-4 rounded-pill text-decoration-none";
                 iconWrap.style.backgroundColor = "var(--gold-soft)";
                 iconWrap.style.color = "var(--gold-dark)";
             }
@@ -91,7 +103,8 @@
                 modalEl.removeEventListener("hidden.bs.modal", onHidden);
             };
 
-            const onOk = () => {
+            const onOk = (e) => {
+                if (!href) e.preventDefault();
                 respondido = true;
                 limpar();
                 bsModal.hide();

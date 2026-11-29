@@ -310,14 +310,14 @@
                                 </div>
                             </div>
 
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0">
+                            <div class="table-responsive" style="overflow-x: visible;">
+                                <table class="table table-hover align-middle mb-0 text-center admin-table-convidados">
                                     <thead class="table-light">
                                         <tr>
-                                            <th id="thOrdenarNumero" class="th-sortable text-nowrap" role="button" tabindex="0" title="Ordem de adição na lista">
+                                            <th id="thOrdenarNumero" class="th-sortable" role="button" tabindex="0" title="Ordem de adição na lista">
                                                 Nº <i id="iconeOrdenarNumero" class="bi bi-sort-numeric-down text-gold ms-1"></i>
                                             </th>
-                                            <th id="thOrdenarNome" class="th-sortable" role="button" tabindex="0" title="Clique para ordenar de A a Z ou de Z a A">
+                                            <th id="thOrdenarNome" class="th-sortable text-start" role="button" tabindex="0" title="Clique para ordenar de A a Z ou de Z a A">
                                                 Nome <i id="iconeOrdenarNome" class="bi bi-arrow-down-up text-muted ms-1"></i>
                                             </th>
                                             <th>Tipo</th>
@@ -327,7 +327,7 @@
                                             <th>Telefone</th>
                                             <th>Conferência</th>
                                             <th>Observações</th>
-                                            <th class="text-end">Ações</th>
+                                            <th>Ações</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyConvidados"></tbody>
@@ -778,6 +778,17 @@
                     <div class="modal-body">
                         <form id="formCrudPadrinho" novalidate>
                             <input type="hidden" id="padrinhoId">
+                            <input type="hidden" id="padrinhoTelefoneConvidado">
+
+                            <div class="mb-3" id="wrapSelectConvidadoPadrinho">
+                                <label for="selectConvidadoParaPadrinho" class="form-label fw-medium">
+                                    <i class="bi bi-people-fill text-gold me-1"></i>Selecionar Integrante da Lista de Convidados
+                                </label>
+                                <select class="form-select wedding-input" id="selectConvidadoParaPadrinho">
+                                    <option value="">-- Escolha um convidado da lista (ou digite abaixo) --</option>
+                                </select>
+                                <div class="form-text">Ao selecionar alguém da lista, o nome, usuário, senha e WhatsApp já são preparados automaticamente.</div>
+                            </div>
 
                             <div class="mb-3">
                                 <label for="padrinhoNome" class="form-label fw-medium">Nome Completo <span class="text-danger">*</span></label>
@@ -904,6 +915,43 @@
                             </div>
 
                             <div id="erroEditarConvidado" class="alert alert-danger d-none py-2 small"></div>
+
+                            <!-- Seção para Promover Integrante da Lista a Padrinho / Madrinha -->
+                            <div class="p-3 rounded-3 bg-light border mt-3">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="checkPromoverPadrinho">
+                                    <label class="form-check-label fw-semibold text-dark" for="checkPromoverPadrinho">
+                                        <i class="bi bi-stars text-gold me-1"></i>Promover esta pessoa a Padrinho / Madrinha
+                                    </label>
+                                </div>
+                                <div id="boxCamposPromoverPadrinho" class="mt-3 pt-2 border-top d-none">
+                                    <p class="small text-muted mb-2">
+                                        O sistema criará automaticamente o usuário e a senha de acesso à Área dos Padrinhos e abrirá o WhatsApp da pessoa com o convite + login e senha!
+                                    </p>
+                                    <div class="row g-2">
+                                        <div class="col-md-5">
+                                            <label for="promoverPapelPadrinho" class="form-label small fw-medium mb-1">Papel</label>
+                                            <select id="promoverPapelPadrinho" class="form-select form-select-sm wedding-input">
+                                                <option value="Padrinho">Padrinho</option>
+                                                <option value="Madrinha">Madrinha</option>
+                                                <option value="Casal de Padrinhos">Casal de Padrinhos</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label for="promoverWhatsappPadrinho" class="form-label small fw-medium mb-1">WhatsApp para receber Login e Senha</label>
+                                            <input type="text" id="promoverWhatsappPadrinho" class="form-control form-control-sm wedding-input" placeholder="(45) 99999-9999">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="promoverParPadrinho" class="form-label small fw-medium mb-1">Par na Entrada (opcional)</label>
+                                            <input type="text" id="promoverParPadrinho" class="form-control form-control-sm wedding-input" placeholder="Ex: Entra com Ana">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="promoverObsPadrinho" class="form-label small fw-medium mb-1">Recado especial (opcional)</label>
+                                            <input type="text" id="promoverObsPadrinho" class="form-control form-control-sm wedding-input" placeholder="Ex: Muito felizes em ter você no altar!">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
 
                             <div class="d-flex justify-content-end gap-2 mt-4">
                                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
