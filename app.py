@@ -690,6 +690,7 @@ def init_db():
         _garantir_coluna(conn, "confirmacoes", "atualizado_em", "TEXT NOT NULL DEFAULT ''")
         _garantir_coluna(conn, "confirmacoes", "validado", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "confirmacoes", "status_aprovacao", "TEXT NOT NULL DEFAULT 'pendente'")
+        _garantir_coluna(conn, "confirmacoes", "card_fechado", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "presentes", "cliques_loja", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "recados", "telefone", "TEXT NOT NULL DEFAULT ''")
 
@@ -988,6 +989,7 @@ def montar_resumo_admin():
                 "observacoes": c["observacoes"],
                 "validado": validado,
                 "status_aprovacao": status_aprov,
+                "card_fechado": bool(c["card_fechado"]) if "card_fechado" in c.keys() else False,
                 "duplicado": duplicado,
                 "confirmado_em": c["criado_em"],
                 "atualizado_em": c["atualizado_em"],
@@ -1257,13 +1259,13 @@ def api_confirmar():
         if existente:
             conf_id = existente["id"]
             conn.execute(
-                "UPDATE confirmacoes SET nome = ?, telefone = ?, email = ?, observacoes = ?, validado = 0, status_aprovacao = 'pendente', atualizado_em = ? WHERE id = ?",
+                "UPDATE confirmacoes SET nome = ?, telefone = ?, email = ?, observacoes = ?, validado = 0, status_aprovacao = 'pendente', card_fechado = 0, atualizado_em = ? WHERE id = ?",
                 (convidado["nome"], convidado["telefone"], convidado.get("email", ""), observacoes, agora, conf_id),
             )
             conn.execute("DELETE FROM acompanhantes WHERE confirmacao_id = ?", (conf_id,))
         else:
             cur = conn.execute(
-                "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado, status_aprovacao) VALUES (?, ?, ?, ?, ?, 1, 0, 'pendente')",
+                "INSERT INTO confirmacoes (nome, telefone, telefone_digitos, email, observacoes, leitura_confirmada, validado, status_aprovacao, card_fechado) VALUES (?, ?, ?, ?, ?, 1, 0, 'pendente', 0)",
                 (convidado["nome"], convidado["telefone"], convidado["telefone_digitos"], convidado.get("email", ""), observacoes),
             )
             conf_id = cur.lastrowid
@@ -2153,6 +2155,84 @@ def api_admin_validar_confirmacao(conf_id):
             "resumo": montar_resumo_admin(),
         }
     )
+
+
+@app.route("/api/admin/confirmacoes/<int:conf_id>/fechar-card", methods=["POST"])
+@admin_required
+def api_admin_fechar_card_confirmacao(conf_id):
+    """Permite fechar/ocultar (ou reexibir) um card de solicitação da fila superior sem apagar o convidado da lista."""
+    d = request.get_json(silent=True) or {}
+    fechado = 1 if d.get("fechado", True) else 0
+    with conexao() as conn:
+        cur = conn.execute("UPDATE confirmacoes SET card_fechado = ? WHERE id = ?", (fechado, conf_id))
+        if cur.rowcount == 0:
+            return erro_json("Confirmação não encontrada.", 404)
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/confirmacoes/<int:conf_id>", methods=["PUT"])
+@admin_required
+def api_admin_editar_confirmacao(conf_id):
+    """Edita os dados de um titular confirmado (nome, telefone, e-mail, observações)."""
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return erro_json("Dados inválidos.")
+
+    nome = validar_nome(d.get("nome"), "Nome do titular", exigir_sobrenome=False, min_len=2)
+    tel_bruto = (d.get("telefone") or "").strip()
+    if tel_bruto and tel_bruto.lower() != "cadastro manual":
+        digitos, telefone = normalizar_telefone(tel_bruto)
+    else:
+        digitos = ""
+        telefone = "Cadastro Manual"
+    email = validar_email(d.get("email"))
+    observacoes = limpar_texto_longo(d.get("observacoes"), 500)
+    agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    with conexao() as conn:
+        cur = conn.execute(
+            "UPDATE confirmacoes SET nome = ?, telefone = ?, telefone_digitos = ?, email = ?, observacoes = ?, atualizado_em = ? WHERE id = ?",
+            (nome, telefone, digitos, email, observacoes, agora, conf_id),
+        )
+        if cur.rowcount == 0:
+            return erro_json("Confirmação não encontrada.", 404)
+
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
+
+
+@app.route("/api/admin/confirmacoes/<int:conf_id>/acompanhantes/<int:acomp_id>", methods=["PUT"])
+@admin_required
+def api_admin_editar_acompanhante(conf_id, acomp_id):
+    """Edita os dados de um acompanhante (nome, parentesco, faixa etária e idade)."""
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return erro_json("Dados do acompanhante inválidos.")
+
+    nome = validar_nome(d.get("nome"), "Nome do acompanhante", exigir_sobrenome=False, min_len=2)
+    parentesco = d.get("parentesco") or "Outro"
+    if parentesco not in PARENTESCOS:
+        return erro_json("Parentesco inválido.")
+    faixa = d.get("faixa_etaria") or "Adulto"
+    if faixa not in FAIXAS_ETARIAS:
+        return erro_json("Faixa etária inválida.")
+    idade = None
+    if faixa == "Criança":
+        try:
+            idade = int(d.get("idade"))
+        except (TypeError, ValueError):
+            return erro_json("Informe a idade da criança (0 a 17 anos).")
+        if not 0 <= idade <= 17:
+            return erro_json("A idade da criança deve estar entre 0 e 17 anos.")
+
+    with conexao() as conn:
+        cur = conn.execute(
+            "UPDATE acompanhantes SET nome = ?, parentesco = ?, faixa_etaria = ?, idade = ? WHERE id = ? AND confirmacao_id = ?",
+            (nome, parentesco, faixa, idade, acomp_id, conf_id),
+        )
+        if cur.rowcount == 0:
+            return erro_json("Acompanhante não encontrado.", 404)
+
+    return jsonify({"ok": True, "resumo": montar_resumo_admin()})
 
 
 @app.route("/api/admin/fotos/upload", methods=["POST"])

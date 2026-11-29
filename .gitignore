@@ -37,3 +37,4 @@ Thumbs.db
 cloudflared.exe
 *.pem
 iniciar_dominio_oficial.bat
+inserts_banco_nuvem.sql

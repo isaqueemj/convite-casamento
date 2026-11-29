@@ -331,6 +331,19 @@ main {
     box-shadow: 0 6px 18px rgba(46, 41, 37, 0.04);
 }
 
+.wedding-tabs {
+    overflow-x: auto;
+    overflow-y: hidden !important;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+}
+
+.wedding-tabs::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Edge */
+    width: 0;
+    height: 0;
+}
+
 .wedding-tabs .nav-link {
     color: var(--text-muted);
     font-weight: 500;
@@ -341,6 +354,17 @@ main {
     color: var(--gold-dark);
     background-color: var(--bg-card);
     border-color: var(--border-soft) var(--border-soft) var(--bg-card);
+}
+
+.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.th-sortable:hover {
+    background-color: var(--gold-soft) !important;
+    color: var(--gold-dark);
 }
 
 .admin-gift-thumb {

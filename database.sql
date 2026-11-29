@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS confirmacoes (
     leitura_confirmada INTEGER DEFAULT 1,
     validado INTEGER NOT NULL DEFAULT 0,          -- 1 quando aprovado/conferido pelos noivos no painel ADM
     status_aprovacao TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'aprovado' ou 'recusado'
+    card_fechado INTEGER NOT NULL DEFAULT 0,      -- 1 quando o card de solicitação foi fechado no painel ADM
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT NOT NULL DEFAULT ''
 );

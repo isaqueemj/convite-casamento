@@ -135,15 +135,47 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderizarConvidados() {
         const tbody = document.getElementById("tbodyConvidados");
         const termo = (inputBusca.value || "").trim().toLowerCase();
+        const filtroTipo = (document.getElementById("filtroTipoConvidado")?.value || "todos");
+        const filtroFaixa = (document.getElementById("filtroFaixaConvidado")?.value || "todos");
+        const filtroStatus = (document.getElementById("filtroStatusConvidado")?.value || "todos");
+        const ordenacao = (document.getElementById("ordenacaoConvidados")?.value || "recentes");
+
+        const iconeOrd = document.getElementById("iconeOrdenarNome");
+        if (iconeOrd) {
+            if (ordenacao === "az") {
+                iconeOrd.className = "bi bi-sort-alpha-down text-gold ms-1";
+            } else if (ordenacao === "za") {
+                iconeOrd.className = "bi bi-sort-alpha-up-alt text-gold ms-1";
+            } else {
+                iconeOrd.className = "bi bi-arrow-down-up text-muted ms-1";
+            }
+        }
 
         const filtrados = (estado.pessoas || []).filter((p) => {
+            if (filtroTipo !== "todos" && p.tipo !== filtroTipo) return false;
+            if (filtroFaixa !== "todos" && p.faixa_etaria !== filtroFaixa) return false;
+
+            const st = p.status_aprovacao || (p.validado ? "aprovado" : "pendente");
+            if (filtroStatus === "com_obs") {
+                const obsLimpa = (p.observacoes || "").trim().toLowerCase();
+                if (!obsLimpa || obsLimpa === "nenhum" || obsLimpa === "nenhuma" || obsLimpa === "-") return false;
+            } else if (filtroStatus !== "todos" && st !== filtroStatus) {
+                return false;
+            }
+
             if (!termo) return true;
             const texto = `${p.nome} ${p.tipo} ${p.parentesco} ${p.vinculado_a} ${p.faixa_etaria} ${p.telefone} ${p.email || ""} ${p.observacoes}`.toLowerCase();
             return texto.includes(termo);
         });
 
+        if (ordenacao === "az") {
+            filtrados.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
+        } else if (ordenacao === "za") {
+            filtrados.sort((a, b) => (b.nome || "").localeCompare(a.nome || "", "pt-BR", { sensitivity: "base" }));
+        }
+
         if (filtrados.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">Nenhum convidado encontrado.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">Nenhum convidado encontrado com os filtros selecionados.</td></tr>`;
             return;
         }
 
@@ -191,6 +223,13 @@ document.addEventListener("DOMContentLoaded", () => {
                                 : '<span class="badge bg-warning-subtle text-warning-emphasis">Pendente</span>';
                 }
 
+                const btnEditar = `<button type="button" class="btn btn-sm btn-outline-secondary btn-edit-convidado me-1"
+                    data-conf-id="${escaparHtml(p.registro_id)}"
+                    data-acomp-id="${escaparHtml(p.acompanhante_id ?? "")}"
+                    title="Editar nome, telefone ou dados desta pessoa">
+                    <i class="bi bi-pencil"></i>
+                </button>`;
+
                 const btnExcluir = p.acompanhante_id
                     ? `<button type="button" class="btn btn-sm btn-outline-danger btn-del-acomp"
                                data-conf-id="${escaparHtml(p.registro_id)}" data-acomp-id="${escaparHtml(p.acompanhante_id)}"
@@ -211,7 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <td class="text-nowrap">${escaparHtml(p.telefone)}</td>
                         <td>${badgeValidacao}</td>
                         <td class="small text-muted">${escaparHtml(p.observacoes || "-")}</td>
-                        <td class="text-end">${btnExcluir}</td>
+                        <td class="text-end text-nowrap">${btnEditar}${btnExcluir}</td>
                     </tr>`;
             })
             .join("");
@@ -448,13 +487,87 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    let mostrarCardsFechados = false;
+
+    function renderizarNotificacoesObservacoes() {
+        const container = document.getElementById("listaNotificacoesObservacoes");
+        const badgeCount = document.getElementById("badgeCountObservacoes");
+        if (!container) return;
+
+        const termo = (document.getElementById("buscaObservacoes")?.value || "").trim().toLowerCase();
+        const todasComObs = (estado.confirmacoes || []).filter((c) => {
+            const obs = (c.observacoes || "").trim();
+            if (!obs) return false;
+            const obsLow = obs.toLowerCase();
+            if (obsLow === "nenhum" || obsLow === "nenhuma" || obsLow === "-" || obsLow === "nao" || obsLow === "não") return false;
+            return true;
+        });
+
+        if (badgeCount) badgeCount.textContent = todasComObs.length;
+
+        const filtradas = todasComObs.filter((c) => {
+            if (!termo) return true;
+            return `${c.nome} ${c.telefone} ${c.observacoes}`.toLowerCase().includes(termo);
+        });
+
+        if (filtradas.length === 0) {
+            container.innerHTML = `<div class="col-12 text-center py-3 text-muted small">Nenhuma observação importante registrada até o momento.</div>`;
+            return;
+        }
+
+        container.innerHTML = filtradas
+            .map((c) => {
+                const qtdAcomp = (c.acompanhantes || []).length;
+                const infoAcomp = qtdAcomp > 0 ? `+ ${qtdAcomp} acompanhante(s)` : "Sem acompanhantes";
+                return `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="p-3 rounded-3 border bg-warning-subtle border-warning-subtle h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div class="fw-bold text-dark">${escaparHtml(c.nome)}</div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-edit-convidado"
+                                            data-conf-id="${escaparHtml(c.id)}" data-acomp-id="" title="Editar titular / observação">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                </div>
+                                <div class="small text-muted mb-2">
+                                    <i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(c.telefone)} &bull; ${infoAcomp}
+                                </div>
+                                <div class="p-2 rounded bg-white border small text-dark">
+                                    <i class="bi bi-exclamation-circle-fill text-warning me-1"></i>
+                                    <strong>Obs:</strong> ${escaparHtml(c.observacoes)}
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            })
+            .join("");
+    }
+
     function renderizarSolicitacoes() {
         const container = document.getElementById("listaCardsConfirmacoes");
         if (!container) return;
-        const lista = estado.confirmacoes || [];
+        const todas = estado.confirmacoes || [];
+        const fechadosCount = todas.filter((c) => c.card_fechado).length;
+
+        const btnToggle = document.getElementById("btnToggleCardsFechados");
+        const spanCountFechados = document.getElementById("countCardsFechados");
+        if (spanCountFechados) spanCountFechados.textContent = fechadosCount;
+        if (btnToggle) {
+            btnToggle.classList.toggle("d-none", fechadosCount === 0);
+            btnToggle.innerHTML = mostrarCardsFechados
+                ? `<i class="bi bi-eye-slash me-1"></i>Ocultar Fechados (${fechadosCount})`
+                : `<i class="bi bi-eye me-1"></i>Mostrar Fechados (${fechadosCount})`;
+        }
+
+        const lista = mostrarCardsFechados ? todas : todas.filter((c) => !c.card_fechado);
 
         if (lista.length === 0) {
-            container.innerHTML = `<div class="col-12 text-center py-4 text-muted">Nenhuma solicitação de confirmação recebida até o momento.</div>`;
+            container.innerHTML = `<div class="col-12 text-center py-4 text-muted">${
+                fechadosCount > 0
+                    ? 'Todos os pedidos já foram fechados. Clique em "Mostrar Fechados" acima caso queira revê-los.'
+                    : "Nenhuma solicitação de confirmação recebida até o momento."
+            }</div>`;
             return;
         }
 
@@ -467,6 +580,16 @@ document.addEventListener("DOMContentLoaded", () => {
                         : st === "recusado"
                             ? '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Acesso Recusado</span>'
                             : '<span class="badge bg-warning text-dark"><i class="bi bi-bell-fill me-1"></i>Pendente de Aprovação</span>';
+
+                const btnFecharCard = c.card_fechado
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-fechar-card-solicitacao"
+                               data-conf-id="${escaparHtml(c.id)}" data-fechado="0" title="Restaurar este card para a fila">
+                           <i class="bi bi-arrow-counterclockwise"></i>
+                       </button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-fechar-card-solicitacao"
+                               data-conf-id="${escaparHtml(c.id)}" data-fechado="1" title="Fechar/ocultar este card da fila (mantém o convidado na tabela)">
+                           <i class="bi bi-x-lg"></i>
+                       </button>`;
 
                 const acompsHtml =
                     (c.acompanhantes || []).length === 0
@@ -485,11 +608,18 @@ document.addEventListener("DOMContentLoaded", () => {
                                             <strong>${escaparHtml(a.nome)}</strong>
                                             <span class="text-muted">(${escaparHtml(a.parentesco)} - ${escaparHtml(a.faixa_etaria)}${detIdade})</span>
                                         </div>
-                                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del-acomp-card"
-                                                data-conf-id="${escaparHtml(c.id)}" data-acomp-id="${escaparHtml(a.id)}" data-nome="${escaparHtml(a.nome)}"
-                                                title="Remover apenas esta pessoa da confirmação">
-                                            <i class="bi bi-person-dash me-1"></i>Remover
-                                        </button>
+                                        <div class="d-flex gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-edit-convidado"
+                                                    data-conf-id="${escaparHtml(c.id)}" data-acomp-id="${escaparHtml(a.id)}"
+                                                    title="Editar nome ou dados deste acompanhante">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del-acomp-card"
+                                                    data-conf-id="${escaparHtml(c.id)}" data-acomp-id="${escaparHtml(a.id)}" data-nome="${escaparHtml(a.nome)}"
+                                                    title="Remover apenas esta pessoa da confirmação">
+                                                <i class="bi bi-person-dash me-1"></i>Remover
+                                            </button>
+                                        </div>
                                     </div>`;
                               })
                               .join("");
@@ -506,14 +636,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 return `
                     <div class="col-md-6">
-                        <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between ${st === "pendente" ? "bg-warning-subtle border-warning" : "bg-light"}">
+                        <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between ${st === "pendente" ? "bg-warning-subtle border-warning" : "bg-light"} ${c.card_fechado ? "opacity-75" : ""}">
                             <div>
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                     <div>
                                         <div class="fw-bold fs-6">${escaparHtml(c.nome)} <span class="badge bg-dark">Titular</span></div>
                                         <div class="small text-muted"><i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(c.telefone)}</div>
                                     </div>
-                                    ${badgeStatus}
+                                    <div class="d-flex align-items-center gap-1">
+                                        ${badgeStatus}
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-edit-convidado"
+                                                data-conf-id="${escaparHtml(c.id)}" data-acomp-id="" title="Editar titular">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        ${btnFecharCard}
+                                    </div>
                                 </div>
                                 <div class="my-2">
                                     ${acompsHtml}
@@ -548,6 +685,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderizarTudo() {
         atualizarCards(estado.stats || {});
         renderizarSolicitacoes();
+        renderizarNotificacoesObservacoes();
         renderizarConvidados();
         renderizarPresentes();
         renderizarPadrinhos();
@@ -568,14 +706,173 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // =========================================================
-    // Convidados
+    // Convidados (Filtros, Ordenação A-Z / Z-A, Fechar Card e Edição)
     // =========================================================
     inputBusca.addEventListener("input", renderizarConvidados);
     document.getElementById("btnAtualizarDados").addEventListener("click", () => carregarDados(true));
 
+    ["filtroTipoConvidado", "filtroFaixaConvidado", "filtroStatusConvidado", "ordenacaoConvidados"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("change", renderizarConvidados);
+    });
+
+    const thOrdenarNome = document.getElementById("thOrdenarNome");
+    if (thOrdenarNome) {
+        const alternarOrdemNome = () => {
+            const sel = document.getElementById("ordenacaoConvidados");
+            if (!sel) return;
+            sel.value = sel.value === "az" ? "za" : "az";
+            renderizarConvidados();
+        };
+        thOrdenarNome.addEventListener("click", alternarOrdemNome);
+        thOrdenarNome.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                alternarOrdemNome();
+            }
+        });
+    }
+
+    const buscaObservacoes = document.getElementById("buscaObservacoes");
+    if (buscaObservacoes) {
+        buscaObservacoes.addEventListener("input", renderizarNotificacoesObservacoes);
+    }
+
+    const btnToggleCardsFechados = document.getElementById("btnToggleCardsFechados");
+    if (btnToggleCardsFechados) {
+        btnToggleCardsFechados.addEventListener("click", () => {
+            mostrarCardsFechados = !mostrarCardsFechados;
+            renderizarSolicitacoes();
+        });
+    }
+
+    // Modal Editar Convidado (Titular ou Acompanhante)
+    const modalEditarConvidadoEl = document.getElementById("modalEditarConvidado");
+    const modalEditarConvidado = modalEditarConvidadoEl ? new bootstrap.Modal(modalEditarConvidadoEl) : null;
+    const formEditarConvidado = document.getElementById("formEditarConvidado");
+    const erroEditarConvidado = document.getElementById("erroEditarConvidado");
+    const editFaixaAcomp = document.getElementById("editFaixaAcomp");
+    const wrapEditIdadeAcomp = document.getElementById("wrapEditIdadeAcomp");
+
+    function atualizarVisibilidadeIdadeEdit() {
+        if (!editFaixaAcomp || !wrapEditIdadeAcomp) return;
+        const ehCrianca = editFaixaAcomp.value === "Criança";
+        wrapEditIdadeAcomp.classList.toggle("d-none", !ehCrianca);
+        if (!ehCrianca) {
+            const inp = document.getElementById("editIdadeAcomp");
+            if (inp) inp.value = "";
+        }
+    }
+    if (editFaixaAcomp) editFaixaAcomp.addEventListener("change", atualizarVisibilidadeIdadeEdit);
+
+    function abrirModalEditarConvidado(confId, acompId = "") {
+        if (!modalEditarConvidado) return;
+        erroEditarConvidado.classList.add("d-none");
+        document.getElementById("editConfId").value = confId;
+        document.getElementById("editAcompId").value = acompId || "";
+
+        const conf = (estado.confirmacoes || []).find((c) => String(c.id) === String(confId));
+        if (!conf) return;
+
+        const grupoTitular = document.getElementById("grupoCamposTitular");
+        const grupoAcomp = document.getElementById("grupoCamposAcompanhante");
+
+        if (acompId) {
+            const acomp = (conf.acompanhantes || []).find((a) => String(a.id) === String(acompId));
+            if (!acomp) return;
+            document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Acompanhante";
+            document.getElementById("editNomeConvidado").value = acomp.nome || "";
+            document.getElementById("editParentescoAcomp").value = acomp.parentesco || "Outro";
+            document.getElementById("editFaixaAcomp").value = acomp.faixa_etaria || "Adulto";
+            document.getElementById("editIdadeAcomp").value = acomp.idade ?? "";
+            grupoTitular.classList.add("d-none");
+            grupoAcomp.classList.remove("d-none");
+            atualizarVisibilidadeIdadeEdit();
+        } else {
+            document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Convidado Titular";
+            document.getElementById("editNomeConvidado").value = conf.nome || "";
+            document.getElementById("editTelefoneConvidado").value = conf.telefone === "Cadastro Manual" ? "" : conf.telefone || "";
+            document.getElementById("editEmailConvidado").value = conf.email || "";
+            document.getElementById("editObsConvidado").value = conf.observacoes || "";
+            grupoTitular.classList.remove("d-none");
+            grupoAcomp.classList.add("d-none");
+        }
+        modalEditarConvidado.show();
+    }
+
+    if (formEditarConvidado) {
+        formEditarConvidado.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            erroEditarConvidado.classList.add("d-none");
+            const confId = document.getElementById("editConfId").value;
+            const acompId = document.getElementById("editAcompId").value;
+            const nome = document.getElementById("editNomeConvidado").value.trim();
+
+            if (nome.length < 2) {
+                return mostrarErro(erroEditarConvidado, "Informe o nome completo (mínimo 2 letras).");
+            }
+
+            const btn = document.getElementById("btnSalvarEdicaoConvidado");
+            btn.disabled = true;
+
+            let resp;
+            if (acompId) {
+                const faixa = document.getElementById("editFaixaAcomp").value;
+                const idadeStr = document.getElementById("editIdadeAcomp").value.trim();
+                resp = await apiJson(`/api/admin/confirmacoes/${confId}/acompanhantes/${acompId}`, "PUT", {
+                    nome,
+                    parentesco: document.getElementById("editParentescoAcomp").value,
+                    faixa_etaria: faixa,
+                    idade: faixa === "Criança" && idadeStr !== "" ? Number(idadeStr) : null,
+                });
+            } else {
+                resp = await apiJson(`/api/admin/confirmacoes/${confId}`, "PUT", {
+                    nome,
+                    telefone: document.getElementById("editTelefoneConvidado").value.trim(),
+                    email: document.getElementById("editEmailConvidado").value.trim(),
+                    observacoes: document.getElementById("editObsConvidado").value.trim(),
+                });
+            }
+
+            btn.disabled = false;
+            if (!resp.ok) {
+                return mostrarErro(erroEditarConvidado, resp.data.erro || "Erro ao salvar alterações.");
+            }
+            modalEditarConvidado.hide();
+            aplicarResumo(resp.data, "Dados do convidado atualizados com sucesso!");
+        });
+    }
+
+    const listaNotificacoesObservacoes = document.getElementById("listaNotificacoesObservacoes");
+    if (listaNotificacoesObservacoes) {
+        listaNotificacoesObservacoes.addEventListener("click", (event) => {
+            const btnEdit = event.target.closest(".btn-edit-convidado");
+            if (btnEdit) {
+                abrirModalEditarConvidado(btnEdit.dataset.confId, btnEdit.dataset.acompId);
+            }
+        });
+    }
+
     const listaCardsConfirmacoes = document.getElementById("listaCardsConfirmacoes");
     if (listaCardsConfirmacoes) {
         listaCardsConfirmacoes.addEventListener("click", async (event) => {
+            const btnFechar = event.target.closest(".btn-fechar-card-solicitacao");
+            if (btnFechar) {
+                const { confId, fechado } = btnFechar.dataset;
+                const fecharBool = fechado === "1";
+                const { ok, data } = await apiJson(`/api/admin/confirmacoes/${confId}/fechar-card`, "POST", { fechado: fecharBool });
+                ok
+                    ? aplicarResumo(data, fecharBool ? "Card fechado da fila (o convidado continua na lista abaixo)." : "Card reaberto na fila!")
+                    : window.showToast(data.erro || "Erro ao atualizar card.", "danger");
+                return;
+            }
+
+            const btnEdit = event.target.closest(".btn-edit-convidado");
+            if (btnEdit) {
+                abrirModalEditarConvidado(btnEdit.dataset.confId, btnEdit.dataset.acompId);
+                return;
+            }
+
             const btnRemAcomp = event.target.closest(".btn-del-acomp-card");
             if (btnRemAcomp) {
                 const { confId, acompId, nome } = btnRemAcomp.dataset;
@@ -652,6 +949,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     document.getElementById("tbodyConvidados").addEventListener("click", async (event) => {
+        const btnEdit = event.target.closest(".btn-edit-convidado");
+        if (btnEdit) {
+            abrirModalEditarConvidado(btnEdit.dataset.confId, btnEdit.dataset.acompId);
+            return;
+        }
+
         const btnValidar = event.target.closest(".btn-validar-conf");
         if (btnValidar) {
             const { confId } = btnValidar.dataset;

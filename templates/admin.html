@@ -13,7 +13,7 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_v) }}">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg wedding-navbar sticky-top">
@@ -150,8 +150,8 @@
                     </div>
                 </div>
 
-                <!-- Abas -->
-                <ul class="nav nav-tabs wedding-tabs mb-4 flex-nowrap overflow-auto" id="adminTabs" role="tablist">
+                <!-- Abas (sem barra de rolagem vertical) -->
+                <ul class="nav nav-tabs wedding-tabs mb-4 flex-wrap" id="adminTabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active text-nowrap" id="tab-convidados" data-bs-toggle="tab" data-bs-target="#pane-convidados" type="button" role="tab">
                             <i class="bi bi-people me-1"></i>Convidados & RSVP
@@ -193,24 +193,49 @@
                                 <div>
                                     <h5 class="mb-0"><i class="bi bi-person-bounding-box text-gold me-2"></i>Validação de Solicitações (Aprovar / Filtrar Nomes / Recusar)</h5>
                                     <small class="text-muted">
-                                        Remova acompanhantes que não foram convidados antes de aprovar. Ao clicar em <strong>Aprovar e Avisar no WhatsApp</strong>, abre o WhatsApp da pessoa listando <strong>somente os nomes que permaneceram aprovados</strong>.
+                                        Remova acompanhantes que não foram convidados antes de aprovar. Ao clicar em <strong>Aprovar e Avisar no WhatsApp</strong>, abre o WhatsApp da pessoa listando <strong>somente os nomes que permaneceram aprovados</strong>. Você pode fechar (<i class="bi bi-x-lg"></i>) os cards já resolvidos.
                                     </small>
                                 </div>
-                                <div class="d-flex gap-2">
+                                <div class="d-flex align-items-center flex-wrap gap-2">
                                     <span class="badge bg-warning text-dark">Pendentes: <strong id="badgeCountPendentes">{{ resumo.stats.confirmacoes_pendentes }}</strong></span>
                                     <span class="badge bg-success">Aprovados: <strong id="badgeCountAprovados">{{ resumo.stats.confirmacoes_validadas }}</strong></span>
                                     <span class="badge bg-danger">Recusados: <strong id="badgeCountRecusados">{{ resumo.stats.confirmacoes_recusadas }}</strong></span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 d-none" id="btnToggleCardsFechados">
+                                        <i class="bi bi-eye me-1"></i>Mostrar Fechados (<span id="countCardsFechados">0</span>)
+                                    </button>
                                 </div>
                             </div>
 
                             <div id="listaCardsConfirmacoes" class="row g-3"></div>
                         </div>
 
+                        <!-- Lista Exclusiva de Notificações de Observações -->
+                        <div class="wedding-card p-3 p-md-4 mb-4" id="boxNotificacoesObservacoes">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-chat-left-quote-fill text-gold me-2"></i>Notificações de Observações dos Convidados
+                                        <span class="badge bg-dark ms-1" id="badgeCountObservacoes">0</span>
+                                    </h5>
+                                    <small class="text-muted">
+                                        Lista filtrada somente com convidados que deixaram observações importantes (ex.: restrições alimentares, alergias, avisos).
+                                    </small>
+                                </div>
+                                <div style="min-width: 240px;">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-white"><i class="bi bi-funnel"></i></span>
+                                        <input type="text" class="form-control" id="buscaObservacoes" placeholder="Filtrar observações (ex: alergia)...">
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="listaNotificacoesObservacoes" class="row g-2"></div>
+                        </div>
+
                         <div class="wedding-card p-3 p-md-4">
                             <div class="row g-2 align-items-center mb-3">
                                 <div class="col-lg-5">
                                     <h5 class="mb-0">Confirmações de Presença Recebidas</h5>
-                                    <small class="text-muted">Confira/valide os nomes recebidos ou adicione convidados manualmente.</small>
+                                    <small class="text-muted">Clique em <strong>Nome</strong> para ordenar de A–Z ou Z–A, use os filtros abaixo ou clique no lápis para editar qualquer convidado.</small>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="input-group input-group-sm">
@@ -225,11 +250,51 @@
                                 </div>
                             </div>
 
+                            <!-- Barra de Filtros do Relatório de Confirmações -->
+                            <div class="row g-2 align-items-center bg-light border rounded-3 p-2 mb-3">
+                                <div class="col-sm-6 col-md-3">
+                                    <label for="filtroTipoConvidado" class="form-label small text-muted mb-1 fw-semibold">Tipo (Titular / Acompanhante)</label>
+                                    <select id="filtroTipoConvidado" class="form-select form-select-sm wedding-input">
+                                        <option value="todos">Todos os tipos</option>
+                                        <option value="Titular">Somente Titulares</option>
+                                        <option value="Acompanhante">Somente Acompanhantes</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6 col-md-3">
+                                    <label for="filtroFaixaConvidado" class="form-label small text-muted mb-1 fw-semibold">Faixa Etária</label>
+                                    <select id="filtroFaixaConvidado" class="form-select form-select-sm wedding-input">
+                                        <option value="todos">Adultos e Crianças</option>
+                                        <option value="Adulto">Somente Adultos</option>
+                                        <option value="Criança">Somente Crianças</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6 col-md-3">
+                                    <label for="filtroStatusConvidado" class="form-label small text-muted mb-1 fw-semibold">Status / Conferência</label>
+                                    <select id="filtroStatusConvidado" class="form-select form-select-sm wedding-input">
+                                        <option value="todos">Todos os status</option>
+                                        <option value="aprovado">Aprovados</option>
+                                        <option value="pendente">Pendentes</option>
+                                        <option value="recusado">Recusados</option>
+                                        <option value="com_obs">Somente com Observação</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6 col-md-3">
+                                    <label for="ordenacaoConvidados" class="form-label small text-muted mb-1 fw-semibold">Ordenação por Nome</label>
+                                    <select id="ordenacaoConvidados" class="form-select form-select-sm wedding-input">
+                                        <option value="recentes">Mais recentes primeiro</option>
+                                        <option value="az">Nome: A → Z</option>
+                                        <option value="za">Nome: Z → A</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="table-light">
                                         <tr>
-                                            <th>Nome</th>
+                                            <th id="thOrdenarNome" class="th-sortable" role="button" tabindex="0" title="Clique para ordenar de A a Z ou de Z a A">
+                                                Nome <i id="iconeOrdenarNome" class="bi bi-arrow-down-up text-muted ms-1"></i>
+                                            </th>
                                             <th>Tipo</th>
                                             <th>Parentesco</th>
                                             <th>Vinculado ao Titular</th>
@@ -743,6 +808,83 @@
                 </div>
             </div>
         </div>
+
+        <!-- Modal Editar Convidado (Titular ou Acompanhante) -->
+        <div class="modal fade" id="modalEditarConvidado" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title section-title fs-4" id="modalEditarConvidadoLabel">Editar Convidado</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="formEditarConvidado" novalidate>
+                            <input type="hidden" id="editConfId">
+                            <input type="hidden" id="editAcompId">
+
+                            <div class="mb-3">
+                                <label for="editNomeConvidado" class="form-label fw-medium">Nome Completo <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control wedding-input" id="editNomeConvidado" required>
+                            </div>
+
+                            <!-- Campos exclusivos de Titular -->
+                            <div id="grupoCamposTitular">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <label for="editTelefoneConvidado" class="form-label fw-medium">WhatsApp / Telefone</label>
+                                        <input type="text" class="form-control wedding-input" id="editTelefoneConvidado" placeholder="(45) 99999-9999">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="editEmailConvidado" class="form-label fw-medium">E-mail <span class="text-muted fw-normal">(opcional)</span></label>
+                                        <input type="email" class="form-control wedding-input" id="editEmailConvidado" placeholder="email@exemplo.com">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="editObsConvidado" class="form-label fw-medium">Observações / Restrições</label>
+                                    <textarea class="form-control wedding-input" id="editObsConvidado" rows="2" placeholder="Restrições alimentares, avisos etc."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Campos exclusivos de Acompanhante -->
+                            <div id="grupoCamposAcompanhante" class="d-none">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-5">
+                                        <label for="editParentescoAcomp" class="form-label fw-medium">Parentesco</label>
+                                        <select class="form-select wedding-input" id="editParentescoAcomp">
+                                            <option value="Cônjuge/Parceiro(a)">Cônjuge/Parceiro(a)</option>
+                                            <option value="Filho(a)">Filho(a)</option>
+                                            <option value="Pai">Pai</option>
+                                            <option value="Mãe">Mãe</option>
+                                            <option value="Irmão">Irmão</option>
+                                            <option value="Irmã">Irmã</option>
+                                            <option value="Outro">Outro</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="editFaixaAcomp" class="form-label fw-medium">Faixa Etária</label>
+                                        <select class="form-select wedding-input" id="editFaixaAcomp">
+                                            <option value="Adulto">Adulto</option>
+                                            <option value="Criança">Criança</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3" id="wrapEditIdadeAcomp">
+                                        <label for="editIdadeAcomp" class="form-label fw-medium">Idade</label>
+                                        <input type="number" min="0" max="17" class="form-control wedding-input" id="editIdadeAcomp" placeholder="0-17">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="erroEditarConvidado" class="alert alert-danger d-none py-2 small"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-gold" id="btnSalvarEdicaoConvidado">Salvar Alterações</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
     </main>
 
     <footer class="wedding-footer text-center py-4 mt-5">
@@ -762,7 +904,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/global.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/global.js', v=asset_v) }}"></script>
+    <script src="{{ url_for('static', filename='js/admin.js', v=asset_v) }}"></script>
 </body>
 </html>
