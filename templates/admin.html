@@ -197,10 +197,21 @@
                                     </small>
                                 </div>
                                 <div class="d-flex align-items-center flex-wrap gap-2">
-                                    <span class="badge bg-warning text-dark">Pendentes: <strong id="badgeCountPendentes">{{ resumo.stats.confirmacoes_pendentes }}</strong></span>
-                                    <span class="badge bg-success">Aprovados: <strong id="badgeCountAprovados">{{ resumo.stats.confirmacoes_validadas }}</strong></span>
-                                    <span class="badge bg-danger">Recusados: <strong id="badgeCountRecusados">{{ resumo.stats.confirmacoes_recusadas }}</strong></span>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 d-none" id="btnToggleCardsFechados">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar solicitações">
+                                        <button type="button" class="btn btn-gold filtro-status-solicitacao active" data-status-sol="pendente">
+                                            Pendentes (<strong id="badgeCountPendentes">{{ resumo.stats.confirmacoes_pendentes }}</strong>)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-gold filtro-status-solicitacao" data-status-sol="aprovado">
+                                            Aprovados (<strong id="badgeCountAprovados">{{ resumo.stats.confirmacoes_validadas }}</strong>)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-gold filtro-status-solicitacao" data-status-sol="recusado">
+                                            Recusados (<strong id="badgeCountRecusados">{{ resumo.stats.confirmacoes_recusadas }}</strong>)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-gold filtro-status-solicitacao" data-status-sol="todos">
+                                            Todos
+                                        </button>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-none" id="btnToggleCardsFechados">
                                         <i class="bi bi-eye me-1"></i>Mostrar Fechados (<span id="countCardsFechados">0</span>)
                                     </button>
                                 </div>
@@ -252,8 +263,8 @@
 
                             <!-- Barra de Filtros do Relatório de Confirmações -->
                             <div class="row g-2 align-items-center bg-light border rounded-3 p-2 mb-3">
-                                <div class="col-sm-6 col-md-3">
-                                    <label for="filtroTipoConvidado" class="form-label small text-muted mb-1 fw-semibold">Tipo (Titular / Acompanhante)</label>
+                                <div class="col-sm-6 col-md-2">
+                                    <label for="filtroTipoConvidado" class="form-label small text-muted mb-1 fw-semibold">Tipo</label>
                                     <select id="filtroTipoConvidado" class="form-select form-select-sm wedding-input">
                                         <option value="todos">Todos os tipos</option>
                                         <option value="Titular">Somente Titulares</option>
@@ -261,6 +272,16 @@
                                     </select>
                                 </div>
                                 <div class="col-sm-6 col-md-3">
+                                    <label for="filtroFamiliaConvidado" class="form-label small text-muted mb-1 fw-semibold">Vínculo / Família</label>
+                                    <select id="filtroFamiliaConvidado" class="form-select form-select-sm wedding-input">
+                                        <option value="todos">Todos os vínculos</option>
+                                        <option value="somente_familia">Somente Família (Pais, Irmãos, Tios, Primos...)</option>
+                                        <option value="familia_nuclear">Família Direta (Pai, Mãe, Irmão/ã, Cônjuge, Filho/a)</option>
+                                        <option value="parentes_ext">Tios, Primos, Avós e Sobrinhos</option>
+                                        <option value="amigos_outros">Somente Amigos / Outros</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6 col-md-2">
                                     <label for="filtroFaixaConvidado" class="form-label small text-muted mb-1 fw-semibold">Faixa Etária</label>
                                     <select id="filtroFaixaConvidado" class="form-select form-select-sm wedding-input">
                                         <option value="todos">Adultos e Crianças</option>
@@ -268,19 +289,20 @@
                                         <option value="Criança">Somente Crianças</option>
                                     </select>
                                 </div>
-                                <div class="col-sm-6 col-md-3">
-                                    <label for="filtroStatusConvidado" class="form-label small text-muted mb-1 fw-semibold">Status / Conferência</label>
+                                <div class="col-sm-6 col-md-2">
+                                    <label for="filtroStatusConvidado" class="form-label small text-muted mb-1 fw-semibold">Conferência</label>
                                     <select id="filtroStatusConvidado" class="form-select form-select-sm wedding-input">
                                         <option value="todos">Todos os status</option>
                                         <option value="aprovado">Aprovados</option>
                                         <option value="pendente">Pendentes</option>
                                         <option value="recusado">Recusados</option>
-                                        <option value="com_obs">Somente com Observação</option>
+                                        <option value="com_obs">Com Observação</option>
                                     </select>
                                 </div>
-                                <div class="col-sm-6 col-md-3">
-                                    <label for="ordenacaoConvidados" class="form-label small text-muted mb-1 fw-semibold">Ordenação por Nome</label>
+                                <div class="col-sm-12 col-md-3">
+                                    <label for="ordenacaoConvidados" class="form-label small text-muted mb-1 fw-semibold">Ordenação</label>
                                     <select id="ordenacaoConvidados" class="form-select form-select-sm wedding-input">
+                                        <option value="numero_asc">Nº de Adição (1, 2, 3...)</option>
                                         <option value="recentes">Mais recentes primeiro</option>
                                         <option value="az">Nome: A → Z</option>
                                         <option value="za">Nome: Z → A</option>
@@ -292,6 +314,9 @@
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="table-light">
                                         <tr>
+                                            <th id="thOrdenarNumero" class="th-sortable text-nowrap" role="button" tabindex="0" title="Ordem de adição na lista">
+                                                Nº <i id="iconeOrdenarNumero" class="bi bi-sort-numeric-down text-gold ms-1"></i>
+                                            </th>
                                             <th id="thOrdenarNome" class="th-sortable" role="button" tabindex="0" title="Clique para ordenar de A a Z ou de Z a A">
                                                 Nome <i id="iconeOrdenarNome" class="bi bi-arrow-down-up text-muted ms-1"></i>
                                             </th>
@@ -857,7 +882,7 @@
                                             <option value="Mãe">Mãe</option>
                                             <option value="Irmão">Irmão</option>
                                             <option value="Irmã">Irmã</option>
-                                            <option value="Outro">Outro</option>
+                                            <option value="Outro">Outro (Primo, Tio, Amigo...)</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
@@ -870,6 +895,10 @@
                                     <div class="col-md-3" id="wrapEditIdadeAcomp">
                                         <label for="editIdadeAcomp" class="form-label fw-medium">Idade</label>
                                         <input type="number" min="0" max="17" class="form-control wedding-input" id="editIdadeAcomp" placeholder="0-17">
+                                    </div>
+                                    <div class="col-12 d-none" id="wrapEditParentescoOutro">
+                                        <label for="editParentescoOutro" class="form-label fw-medium small mb-1">Qual o vínculo / parentesco?</label>
+                                        <input type="text" class="form-control wedding-input" id="editParentescoOutro" maxlength="60" placeholder="Ex: Primo, Tia, Amigo...">
                                     </div>
                                 </div>
                             </div>

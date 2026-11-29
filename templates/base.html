@@ -39,10 +39,11 @@
                         <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Convite</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'fotos' %}active{% endif %}" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
-                    </li>
-                    <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'confirmacao' %}active{% endif %}" href="{{ url_for('confirmacao') }}">Confirmação</a>
+                    </li>
+                    {% if acesso_liberado %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'fotos' %}active{% endif %}" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'presentes' %}active{% endif %}" href="{{ url_for('presentes') }}">Lista de Presentes</a>
@@ -50,6 +51,23 @@
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'recados' %}active{% endif %}" href="{{ url_for('recados') }}">Mural de Recados</a>
                     </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="{{ url_for('confirmacao' if acesso_convidado.logado else 'index') }}" title="Acesso liberado após aprovação do seu nome e telefone pelos noivos">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Nossa História & Fotos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="{{ url_for('confirmacao' if acesso_convidado.logado else 'index') }}" title="Acesso liberado após aprovação do seu nome e telefone pelos noivos">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Lista de Presentes
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="{{ url_for('confirmacao' if acesso_convidado.logado else 'index') }}" title="Acesso liberado após aprovação do seu nome e telefone pelos noivos">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Mural de Recados
+                        </a>
+                    </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint in ['padrinhos_area', 'padrinhos_login'] %}active{% endif %}" href="{{ url_for('padrinhos_area') }}">
                             <i class="bi bi-stars me-1"></i>Área dos Padrinhos

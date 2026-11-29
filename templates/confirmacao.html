@@ -35,17 +35,40 @@
                         </div>
                     </div>
 
+                    {% if request.args.get('aviso') == 'aguardando_aprovacao' %}
+                    <div class="alert alert-warning py-2 small mb-3" role="alert">
+                        <i class="bi bi-lock-fill me-1"></i>As abas de <strong>Nossa História & Fotos</strong>, <strong>Lista de Presentes</strong>, <strong>Mural de Recados</strong> e a <strong>Localização do Evento</strong> serão liberadas assim que os noivos aprovarem sua solicitação!
+                    </div>
+                    {% endif %}
+
                     {% if existente %}
                     <div class="alert {% if existente.status_aprovacao == 'aprovado' %}alert-success{% elif existente.status_aprovacao == 'recusado' %}alert-danger{% else %}alert-warning{% endif %} py-3 small mb-4" role="alert">
                         {% if existente.status_aprovacao == 'aprovado' %}
                             <div class="fw-semibold mb-1"><i class="bi bi-check-circle-fill me-1"></i>Acesso Aprovado pelos Noivos!</div>
-                            <div>Nomes confirmados e liberados para a festa: <strong>{{ existente.nome }}</strong>{% for a in existente.acompanhantes %}, <strong>{{ a.nome }}</strong>{% endfor %}.</div>
+                            <div class="mb-2">Nomes confirmados e liberados para a festa: <strong>{{ existente.nome }}</strong>{% for a in existente.acompanhantes %}, <strong>{{ a.nome }}</strong>{% endfor %}.</div>
+                            <div class="p-2 rounded bg-white border text-dark mb-2">
+                                <div><i class="bi bi-geo-alt-fill text-gold me-1"></i><strong>Local da Cerimônia:</strong> {{ config_casamento.local }} — {{ config_casamento.endereco }}</div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <a href="{{ config_casamento.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-gold">
+                                    <i class="bi bi-map me-1"></i>Ver no Google Maps
+                                </a>
+                                <a href="{{ url_for('presentes') }}" class="btn btn-sm btn-gold">
+                                    <i class="bi bi-gift me-1"></i>Lista de Presentes
+                                </a>
+                                <a href="{{ url_for('fotos') }}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-camera me-1"></i>Nossa História & Fotos
+                                </a>
+                                <a href="{{ url_for('recados') }}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-chat-heart me-1"></i>Mural de Recados
+                                </a>
+                            </div>
                         {% elif existente.status_aprovacao == 'recusado' %}
                             <div class="fw-semibold mb-1"><i class="bi bi-x-circle-fill me-1"></i>Solicitação Não Liberada</div>
                             <div>Sua solicitação anterior não pôde ser incluída na lista. Caso precise enviar uma correção, atualize abaixo.</div>
                         {% else %}
                             <div class="fw-semibold mb-1"><i class="bi bi-hourglass-split me-1"></i>Solicitação em Análise pelos Noivos</div>
-                            <div>Os noivos receberam seu pedido e validarão os nomes na lista de convidados. Se precisar alterar algum nome, envie novamente abaixo.</div>
+                            <div>Os noivos receberam seu pedido e validarão os nomes na lista de convidados. Assim que aprovarem, seu acesso à localização, fotos, presentes e mural será liberado!</div>
                         {% endif %}
                     </div>
                     {% endif %}
@@ -96,20 +119,17 @@
                         </div>
                         <h3 class="section-title mb-2">Solicitação Enviada aos Noivos!</h3>
                         <p class="text-muted mb-3">
-                            Seu pedido de inclusão na lista de convidados foi registrado e enviado para validação dos noivos. Assim que eles conferirem os nomes, você receberá a confirmação oficial no seu WhatsApp!
+                            Seu pedido de inclusão na lista de convidados foi registrado e enviado para validação dos noivos. Assim que eles aprovarem seu acesso, você receberá a confirmação oficial no seu WhatsApp e poderá acessar a <strong>Localização do Evento</strong>, a <strong>Lista de Presentes</strong>, as <strong>Fotos</strong> e o <strong>Mural de Recados</strong> usando seu nome e telefone!
                         </p>
 
-                        <!-- Localização liberada pós-confirmação -->
-                        <div class="p-3 rounded-3 bg-light border text-start mb-3">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <div>
-                                    <div class="small fw-semibold text-gold"><i class="bi bi-geo-alt-fill me-1"></i>Local da Cerimônia</div>
-                                    <div class="fw-medium">{{ config_casamento.local }}</div>
-                                    <div class="small text-muted">{{ config_casamento.endereco }}</div>
+                        <!-- Aviso de localização aguardando aprovação -->
+                        <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle text-start mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-lock-fill text-gold fs-4"></i>
+                                <div class="small">
+                                    <div class="fw-semibold text-dark">Acesso e Localização Aguardando Liberação</div>
+                                    <div class="text-muted">Por segurança e organização da festa, o endereço completo e as demais abas do site são liberados assim que os noivos validarem sua confirmação.</div>
                                 </div>
-                                <a href="{{ config_casamento.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-gold">
-                                    <i class="bi bi-map me-1"></i>Abrir no Maps
-                                </a>
                             </div>
                         </div>
 
@@ -125,8 +145,8 @@
                             <button type="button" id="btnCopiarMensagem" class="btn btn-outline-secondary">
                                 <i class="bi bi-clipboard me-1"></i>Copiar mensagem
                             </button>
-                            <a id="btnIrPresentesAgora" href="{{ url_for('presentes') }}" class="btn btn-gold">
-                                Ir para Lista de Presentes <i class="bi bi-gift ms-1"></i>
+                            <a id="btnIrPresentesAgora" href="{{ url_for('index') }}" class="btn btn-outline-gold">
+                                Voltar ao Convite
                             </a>
                         </div>
                     </div>

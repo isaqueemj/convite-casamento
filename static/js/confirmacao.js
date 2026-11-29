@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", () => {
         emptyState.classList.toggle("d-none", itens.length > 0);
     }
 
+    const PARENTESCOS_PADRAO = ["Pai", "Mãe", "Irmão", "Irmã", "Cônjuge/Parceiro(a)", "Filho(a)"];
+
     function criarCardAcompanhante(dadosIniciais = null) {
         contadorAcompanhantes += 1;
         const idx = contadorAcompanhantes;
@@ -41,7 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <option value="Irmã">Irmã</option>
                         <option value="Cônjuge/Parceiro(a)">Cônjuge/Parceiro(a)</option>
                         <option value="Filho(a)">Filho(a)</option>
-                        <option value="Outro">Outro</option>
+                        <option value="Outro">Outro (Primo, Tio, Amigo...)</option>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -51,7 +53,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         <option value="Criança">Criança</option>
                     </select>
                 </div>
-                <div class="col-md-5 acomp-idade-wrap d-none">
+                <div class="col-md-6 acomp-outro-wrap d-none">
+                    <label class="form-label small mb-1">Qual o vínculo / parentesco? <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control wedding-input acomp-parentesco-outro" maxlength="60" placeholder="Ex: Primo, Prima, Tio, Tia, Avô, Amigo(a)...">
+                </div>
+                <div class="col-md-6 acomp-idade-wrap d-none">
                     <label class="form-label small mb-1">Idade da criança (anos) <span class="text-danger">*</span></label>
                     <input type="number" min="0" max="17" class="form-control wedding-input acomp-idade" placeholder="Ex: 5 (digite 0 para bebê)">
                     <div class="form-text">Informação usada para controle de isenção do buffet.</div>
@@ -61,9 +67,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const inputNome = wrapper.querySelector(".acomp-nome");
         const selectParentesco = wrapper.querySelector(".acomp-parentesco");
+        const outroWrap = wrapper.querySelector(".acomp-outro-wrap");
+        const inputParentescoOutro = wrapper.querySelector(".acomp-parentesco-outro");
         const selectFaixa = wrapper.querySelector(".acomp-faixa");
         const idadeWrap = wrapper.querySelector(".acomp-idade-wrap");
         const inputIdade = wrapper.querySelector(".acomp-idade");
+
+        selectParentesco.addEventListener("change", () => {
+            const ehOutro = selectParentesco.value === "Outro";
+            outroWrap.classList.toggle("d-none", !ehOutro);
+            inputParentescoOutro.required = ehOutro;
+            if (!ehOutro) {
+                inputParentescoOutro.value = "";
+                inputParentescoOutro.classList.remove("is-invalid");
+            } else if (!dadosIniciais) {
+                inputParentescoOutro.focus();
+            }
+        });
 
         selectFaixa.addEventListener("change", () => {
             const ehCrianca = selectFaixa.value === "Criança";
@@ -84,7 +104,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (dadosIniciais && typeof dadosIniciais === "object") {
             inputNome.value = dadosIniciais.nome || "";
-            if (dadosIniciais.parentesco) selectParentesco.value = dadosIniciais.parentesco;
+            if (dadosIniciais.parentesco) {
+                if (PARENTESCOS_PADRAO.includes(dadosIniciais.parentesco)) {
+                    selectParentesco.value = dadosIniciais.parentesco;
+                } else {
+                    selectParentesco.value = "Outro";
+                    outroWrap.classList.remove("d-none");
+                    inputParentescoOutro.required = true;
+                    if (dadosIniciais.parentesco !== "Outro") {
+                        inputParentescoOutro.value = dadosIniciais.parentesco;
+                    }
+                }
+            }
             if (dadosIniciais.faixa_etaria) selectFaixa.value = dadosIniciais.faixa_etaria;
             if (dadosIniciais.faixa_etaria === "Criança") {
                 idadeWrap.classList.remove("d-none");
@@ -126,10 +157,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         cards.forEach((card) => {
             const inputNome = card.querySelector(".acomp-nome");
+            const selectParentesco = card.querySelector(".acomp-parentesco");
+            const inputParentescoOutro = card.querySelector(".acomp-parentesco-outro");
             const selectFaixa = card.querySelector(".acomp-faixa");
             const inputIdade = card.querySelector(".acomp-idade");
 
             const nome = inputNome.value.trim();
+            const parentescoSel = selectParentesco.value;
+            const parentescoOutro = (inputParentescoOutro?.value || "").trim();
             const faixa = selectFaixa.value;
             let idade = null;
 
@@ -138,6 +173,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 mensagemErro = "Preencha o nome completo de todos os acompanhantes adicionados.";
             } else {
                 inputNome.classList.remove("is-invalid");
+            }
+
+            if (parentescoSel === "Outro") {
+                if (parentescoOutro.length < 2) {
+                    inputParentescoOutro.classList.add("is-invalid");
+                    mensagemErro = mensagemErro || "Especifique o parentesco/vínculo quando selecionar 'Outro' (ex.: Primo, Tia, Amigo).";
+                } else {
+                    inputParentescoOutro.classList.remove("is-invalid");
+                }
             }
 
             if (faixa === "Criança") {
@@ -154,7 +198,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             acompanhantes.push({
                 nome,
-                parentesco: card.querySelector(".acomp-parentesco").value,
+                parentesco: parentescoSel === "Outro" ? parentescoOutro : parentescoSel,
+                parentesco_outro: parentescoOutro,
                 faixa_etaria: faixa,
                 idade,
             });

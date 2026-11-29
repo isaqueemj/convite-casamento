@@ -132,13 +132,29 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function classificarVinculoFamilia(parentescoBruto) {
+        const p = (parentescoBruto || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+        if (["pai", "mae", "irmao", "irma", "conjuge/parceiro(a)", "filho(a)", "esposo", "esposa", "marido", "noivo", "noiva"].includes(p)) {
+            return "familia_nuclear";
+        }
+        if (/(tio|tia|primo|prima|avo|sobrinh|cunhad|sogr|genro|nora|padrast|madrast|entead|neto|neta|bisav|familia|parente)/.test(p)) {
+            return "parentes_ext";
+        }
+        return "amigos_outros";
+    }
+
     function renderizarConvidados() {
         const tbody = document.getElementById("tbodyConvidados");
         const termo = (inputBusca.value || "").trim().toLowerCase();
-        const filtroTipo = (document.getElementById("filtroTipoConvidado")?.value || "todos");
-        const filtroFaixa = (document.getElementById("filtroFaixaConvidado")?.value || "todos");
-        const filtroStatus = (document.getElementById("filtroStatusConvidado")?.value || "todos");
-        const ordenacao = (document.getElementById("ordenacaoConvidados")?.value || "recentes");
+        const filtroTipo = document.getElementById("filtroTipoConvidado")?.value || "todos";
+        const filtroFamilia = document.getElementById("filtroFamiliaConvidado")?.value || "todos";
+        const filtroFaixa = document.getElementById("filtroFaixaConvidado")?.value || "todos";
+        const filtroStatus = document.getElementById("filtroStatusConvidado")?.value || "todos";
+        const ordenacao = document.getElementById("ordenacaoConvidados")?.value || "numero_asc";
 
         const iconeOrd = document.getElementById("iconeOrdenarNome");
         if (iconeOrd) {
@@ -150,10 +166,44 @@ document.addEventListener("DOMContentLoaded", () => {
                 iconeOrd.className = "bi bi-arrow-down-up text-muted ms-1";
             }
         }
+        const iconeNum = document.getElementById("iconeOrdenarNumero");
+        if (iconeNum) {
+            iconeNum.className =
+                ordenacao === "numero_asc"
+                    ? "bi bi-sort-numeric-down text-gold ms-1"
+                    : "bi bi-sort-numeric-down text-muted ms-1";
+        }
 
         const filtrados = (estado.pessoas || []).filter((p) => {
             if (filtroTipo !== "todos" && p.tipo !== filtroTipo) return false;
             if (filtroFaixa !== "todos" && p.faixa_etaria !== filtroFaixa) return false;
+
+            if (filtroFamilia !== "todos") {
+                if (p.tipo === "Titular") {
+                    // Se filtrar por parentesco específico, verifica se o titular possui acompanhantes daquela categoria
+                    const conf = (estado.confirmacoes || []).find((c) => c.id === p.registro_id);
+                    const acomps = conf?.acompanhantes || [];
+                    if (filtroFamilia === "somente_familia") {
+                        const temFam = acomps.some((a) => classificarVinculoFamilia(a.parentesco) !== "amigos_outros");
+                        if (!temFam) return false;
+                    } else if (filtroFamilia === "familia_nuclear") {
+                        const temNuc = acomps.some((a) => classificarVinculoFamilia(a.parentesco) === "familia_nuclear");
+                        if (!temNuc) return false;
+                    } else if (filtroFamilia === "parentes_ext") {
+                        const temExt = acomps.some((a) => classificarVinculoFamilia(a.parentesco) === "parentes_ext");
+                        if (!temExt) return false;
+                    } else if (filtroFamilia === "amigos_outros") {
+                        const temAmi = acomps.some((a) => classificarVinculoFamilia(a.parentesco) === "amigos_outros");
+                        if (!temAmi && acomps.length > 0) return false;
+                    }
+                } else {
+                    const cat = classificarVinculoFamilia(p.parentesco);
+                    if (filtroFamilia === "somente_familia" && cat === "amigos_outros") return false;
+                    if (filtroFamilia === "familia_nuclear" && cat !== "familia_nuclear") return false;
+                    if (filtroFamilia === "parentes_ext" && cat !== "parentes_ext") return false;
+                    if (filtroFamilia === "amigos_outros" && cat !== "amigos_outros") return false;
+                }
+            }
 
             const st = p.status_aprovacao || (p.validado ? "aprovado" : "pendente");
             if (filtroStatus === "com_obs") {
@@ -164,18 +214,20 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (!termo) return true;
-            const texto = `${p.nome} ${p.tipo} ${p.parentesco} ${p.vinculado_a} ${p.faixa_etaria} ${p.telefone} ${p.email || ""} ${p.observacoes}`.toLowerCase();
+            const texto = `#${p.numero_convidado || ""} ${p.nome} ${p.tipo} ${p.parentesco} ${p.vinculado_a} ${p.faixa_etaria} ${p.telefone} ${p.email || ""} ${p.observacoes}`.toLowerCase();
             return texto.includes(termo);
         });
 
-        if (ordenacao === "az") {
+        if (ordenacao === "numero_asc") {
+            filtrados.sort((a, b) => (Number(a.numero_convidado) || 0) - (Number(b.numero_convidado) || 0));
+        } else if (ordenacao === "az") {
             filtrados.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
         } else if (ordenacao === "za") {
             filtrados.sort((a, b) => (b.nome || "").localeCompare(a.nome || "", "pt-BR", { sensitivity: "base" }));
         }
 
         if (filtrados.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">Nenhum convidado encontrado com os filtros selecionados.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted">Nenhum convidado encontrado com os filtros selecionados.</td></tr>`;
             return;
         }
 
@@ -239,9 +291,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                title="Excluir titular e seus acompanhantes"><i class="bi bi-trash"></i></button>`;
 
                 const emailLinha = p.tipo === "Titular" && p.email ? `<div class="small text-muted">${escaparHtml(p.email)}</div>` : "";
+                const numBadge = `<span class="badge rounded-pill bg-gold text-white" style="background-color: var(--gold);">#${escaparHtml(p.numero_convidado || "-")}</span>`;
 
                 return `
                     <tr>
+                        <td class="text-nowrap">${numBadge}</td>
                         <td class="fw-medium">${escaparHtml(p.nome)}${emailLinha}</td>
                         <td>${badgeTipo}</td>
                         <td>${escaparHtml(p.parentesco)}</td>
@@ -488,6 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     let mostrarCardsFechados = false;
+    let filtroStatusSolicitacao = "pendente";
 
     function renderizarNotificacoesObservacoes() {
         const container = document.getElementById("listaNotificacoesObservacoes");
@@ -560,14 +615,22 @@ document.addEventListener("DOMContentLoaded", () => {
                 : `<i class="bi bi-eye me-1"></i>Mostrar Fechados (${fechadosCount})`;
         }
 
-        const lista = mostrarCardsFechados ? todas : todas.filter((c) => !c.card_fechado);
+        let lista = mostrarCardsFechados ? todas : todas.filter((c) => !c.card_fechado);
+        if (filtroStatusSolicitacao !== "todos") {
+            lista = lista.filter((c) => {
+                const st = c.status_aprovacao || (c.validado ? "aprovado" : "pendente");
+                return st === filtroStatusSolicitacao;
+            });
+        }
 
         if (lista.length === 0) {
-            container.innerHTML = `<div class="col-12 text-center py-4 text-muted">${
-                fechadosCount > 0
-                    ? 'Todos os pedidos já foram fechados. Clique em "Mostrar Fechados" acima caso queira revê-los.'
-                    : "Nenhuma solicitação de confirmação recebida até o momento."
-            }</div>`;
+            const msgVazio =
+                filtroStatusSolicitacao === "pendente"
+                    ? 'Nenhuma solicitação <strong>pendente</strong> no momento! Clique em "Aprovados" ou "Todos" acima caso queira revisar confirmações já aprovadas.'
+                    : fechadosCount > 0
+                        ? 'Nenhum pedido neste filtro. Clique em "Mostrar Fechados" acima caso queira rever cards ocultados.'
+                        : "Nenhuma solicitação encontrada para este filtro.";
+            container.innerHTML = `<div class="col-12 text-center py-4 text-muted">${msgVazio}</div>`;
             return;
         }
 
@@ -601,10 +664,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                       a.faixa_etaria === "Criança" && a.idade !== null && a.idade !== undefined
                                           ? ` (${a.idade} ${Number(a.idade) === 1 ? "ano" : "anos"})`
                                           : "";
+                                  const numAcomp = a.numero_convidado ? `<span class="badge rounded-pill bg-gold text-white me-1" style="background-color: var(--gold);">#${escaparHtml(a.numero_convidado)}</span>` : "";
                                   return `
                                     <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-white mb-1">
                                         <div class="small">
-                                            <i class="bi bi-person-check text-gold me-1"></i>
+                                            ${numAcomp}
                                             <strong>${escaparHtml(a.nome)}</strong>
                                             <span class="text-muted">(${escaparHtml(a.parentesco)} - ${escaparHtml(a.faixa_etaria)}${detIdade})</span>
                                         </div>
@@ -634,13 +698,15 @@ document.addEventListener("DOMContentLoaded", () => {
                        </a>`
                     : "";
 
+                const numTit = c.numero_convidado ? `<span class="badge rounded-pill bg-gold text-white me-1" style="background-color: var(--gold);">#${escaparHtml(c.numero_convidado)}</span>` : "";
+
                 return `
                     <div class="col-md-6">
                         <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between ${st === "pendente" ? "bg-warning-subtle border-warning" : "bg-light"} ${c.card_fechado ? "opacity-75" : ""}">
                             <div>
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                     <div>
-                                        <div class="fw-bold fs-6">${escaparHtml(c.nome)} <span class="badge bg-dark">Titular</span></div>
+                                        <div class="fw-bold fs-6">${numTit}${escaparHtml(c.nome)} <span class="badge bg-dark">Titular</span></div>
                                         <div class="small text-muted"><i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(c.telefone)}</div>
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
@@ -711,10 +777,33 @@ document.addEventListener("DOMContentLoaded", () => {
     inputBusca.addEventListener("input", renderizarConvidados);
     document.getElementById("btnAtualizarDados").addEventListener("click", () => carregarDados(true));
 
-    ["filtroTipoConvidado", "filtroFaixaConvidado", "filtroStatusConvidado", "ordenacaoConvidados"].forEach((id) => {
+    ["filtroTipoConvidado", "filtroFamiliaConvidado", "filtroFaixaConvidado", "filtroStatusConvidado", "ordenacaoConvidados"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", renderizarConvidados);
     });
+
+    document.querySelectorAll(".filtro-status-solicitacao").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".filtro-status-solicitacao").forEach((b) => {
+                b.classList.remove("active", "btn-gold");
+                b.classList.add("btn-outline-gold");
+            });
+            btn.classList.add("active", "btn-gold");
+            btn.classList.remove("btn-outline-gold");
+            filtroStatusSolicitacao = btn.dataset.statusSol || "pendente";
+            renderizarSolicitacoes();
+        });
+    });
+
+    const thOrdenarNumero = document.getElementById("thOrdenarNumero");
+    if (thOrdenarNumero) {
+        thOrdenarNumero.addEventListener("click", () => {
+            const sel = document.getElementById("ordenacaoConvidados");
+            if (!sel) return;
+            sel.value = "numero_asc";
+            renderizarConvidados();
+        });
+    }
 
     const thOrdenarNome = document.getElementById("thOrdenarNome");
     if (thOrdenarNome) {
@@ -747,12 +836,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Modal Editar Convidado (Titular ou Acompanhante)
+    const PARENTESCOS_PADRAO_ADM = ["Cônjuge/Parceiro(a)", "Filho(a)", "Pai", "Mãe", "Irmão", "Irmã"];
     const modalEditarConvidadoEl = document.getElementById("modalEditarConvidado");
     const modalEditarConvidado = modalEditarConvidadoEl ? new bootstrap.Modal(modalEditarConvidadoEl) : null;
     const formEditarConvidado = document.getElementById("formEditarConvidado");
     const erroEditarConvidado = document.getElementById("erroEditarConvidado");
     const editFaixaAcomp = document.getElementById("editFaixaAcomp");
     const wrapEditIdadeAcomp = document.getElementById("wrapEditIdadeAcomp");
+    const editParentescoAcomp = document.getElementById("editParentescoAcomp");
+    const wrapEditParentescoOutro = document.getElementById("wrapEditParentescoOutro");
+    const editParentescoOutro = document.getElementById("editParentescoOutro");
+
+    function atualizarVisibilidadeParentescoEdit() {
+        if (!editParentescoAcomp || !wrapEditParentescoOutro) return;
+        const ehOutro = editParentescoAcomp.value === "Outro";
+        wrapEditParentescoOutro.classList.toggle("d-none", !ehOutro);
+        if (!ehOutro && editParentescoOutro) editParentescoOutro.value = "";
+    }
+    if (editParentescoAcomp) editParentescoAcomp.addEventListener("change", atualizarVisibilidadeParentescoEdit);
 
     function atualizarVisibilidadeIdadeEdit() {
         if (!editFaixaAcomp || !wrapEditIdadeAcomp) return;
@@ -782,11 +883,19 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!acomp) return;
             document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Acompanhante";
             document.getElementById("editNomeConvidado").value = acomp.nome || "";
-            document.getElementById("editParentescoAcomp").value = acomp.parentesco || "Outro";
+            const parAtual = acomp.parentesco || "Outro";
+            if (PARENTESCOS_PADRAO_ADM.includes(parAtual)) {
+                editParentescoAcomp.value = parAtual;
+                if (editParentescoOutro) editParentescoOutro.value = "";
+            } else {
+                editParentescoAcomp.value = "Outro";
+                if (editParentescoOutro) editParentescoOutro.value = parAtual === "Outro" ? "" : parAtual;
+            }
             document.getElementById("editFaixaAcomp").value = acomp.faixa_etaria || "Adulto";
             document.getElementById("editIdadeAcomp").value = acomp.idade ?? "";
             grupoTitular.classList.add("d-none");
             grupoAcomp.classList.remove("d-none");
+            atualizarVisibilidadeParentescoEdit();
             atualizarVisibilidadeIdadeEdit();
         } else {
             document.getElementById("modalEditarConvidadoLabel").textContent = "Editar Convidado Titular";
@@ -819,9 +928,16 @@ document.addEventListener("DOMContentLoaded", () => {
             if (acompId) {
                 const faixa = document.getElementById("editFaixaAcomp").value;
                 const idadeStr = document.getElementById("editIdadeAcomp").value.trim();
+                const parSel = editParentescoAcomp.value;
+                const parOutro = (editParentescoOutro?.value || "").trim();
+                if (parSel === "Outro" && parOutro.length < 2) {
+                    btn.disabled = false;
+                    return mostrarErro(erroEditarConvidado, "Especifique qual é o parentesco/vínculo (ex.: Primo, Tia, Amigo).");
+                }
                 resp = await apiJson(`/api/admin/confirmacoes/${confId}/acompanhantes/${acompId}`, "PUT", {
                     nome,
-                    parentesco: document.getElementById("editParentescoAcomp").value,
+                    parentesco: parSel === "Outro" ? parOutro : parSel,
+                    parentesco_outro: parOutro,
                     faixa_etaria: faixa,
                     idade: faixa === "Criança" && idadeStr !== "" ? Number(idadeStr) : null,
                 });
@@ -1479,7 +1595,7 @@ if (btnAddPresentesCasa) {
                     <option value="Mãe">Mãe</option>
                     <option value="Irmão">Irmão</option>
                     <option value="Irmã">Irmã</option>
-                    <option value="Outro">Outro</option>
+                    <option value="Outro">Outro (Primo, Tio...)</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -1494,7 +1610,19 @@ if (btnAddPresentesCasa) {
             <div class="col-md-1 text-end">
                 <button type="button" class="btn btn-sm btn-outline-danger btn-rem-acomp-manual"><i class="bi bi-x-lg"></i></button>
             </div>
+            <div class="col-12 d-none wrap-manual-parentesco-outro">
+                <input type="text" class="form-control form-control-sm wedding-input manual-acomp-parentesco-outro" maxlength="60" placeholder="Especifique o vínculo (Ex: Primo, Tia, Amigo)...">
+            </div>
         `;
+        const selPar = div.querySelector(".manual-acomp-parentesco");
+        const wrapOutro = div.querySelector(".wrap-manual-parentesco-outro");
+        const inpOutro = div.querySelector(".manual-acomp-parentesco-outro");
+        selPar.addEventListener("change", () => {
+            const ehOutro = selPar.value === "Outro";
+            wrapOutro.classList.toggle("d-none", !ehOutro);
+            if (!ehOutro) inpOutro.value = "";
+        });
+
         const selFaixa = div.querySelector(".manual-acomp-faixa");
         const inpIdade = div.querySelector(".manual-acomp-idade");
         selFaixa.addEventListener("change", () => {
@@ -1522,12 +1650,15 @@ if (btnAddPresentesCasa) {
             const acompanhantes = [];
             for (const row of listaAcompManual.querySelectorAll(".acomp-manual-row")) {
                 const nomeA = row.querySelector(".manual-acomp-nome").value.trim();
+                const parSel = row.querySelector(".manual-acomp-parentesco").value;
+                const parOutro = (row.querySelector(".manual-acomp-parentesco-outro")?.value || "").trim();
                 const faixaA = row.querySelector(".manual-acomp-faixa").value;
                 const idadeRaw = row.querySelector(".manual-acomp-idade").value.trim();
                 if (!nomeA) continue;
                 acompanhantes.push({
                     nome: nomeA,
-                    parentesco: row.querySelector(".manual-acomp-parentesco").value,
+                    parentesco: parSel === "Outro" ? (parOutro || "Outro") : parSel,
+                    parentesco_outro: parOutro,
                     faixa_etaria: faixaA,
                     idade: faixaA === "Criança" && idadeRaw !== "" ? Number(idadeRaw) : null,
                 });

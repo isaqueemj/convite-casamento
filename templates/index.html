@@ -32,10 +32,11 @@
                         <a class="nav-link active" href="{{ url_for('index') }}">Convite</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
-                    </li>
-                    <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('confirmacao') }}">Confirmação</a>
+                    </li>
+                    {% if acesso_liberado %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('fotos') }}">Nossa História & Fotos</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('presentes') }}">Lista de Presentes</a>
@@ -43,6 +44,23 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('recados') }}">Mural de Recados</a>
                     </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="#formIdentificacao" title="Identifique-se e aguarde a aprovação dos noivos para acessar">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Nossa História & Fotos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="#formIdentificacao" title="Identifique-se e aguarde a aprovação dos noivos para acessar">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Lista de Presentes
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-muted opacity-75" href="#formIdentificacao" title="Identifique-se e aguarde a aprovação dos noivos para acessar">
+                            <i class="bi bi-lock-fill text-gold me-1"></i>Mural de Recados
+                        </a>
+                    </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('padrinhos_area') }}"><i class="bi bi-stars me-1"></i>Área dos Padrinhos</a>
                     </li>
@@ -78,7 +96,7 @@
                                     {% if local_liberado %}
                                         {{ config_casamento.local }}
                                     {% else %}
-                                        Local revelado após confirmação de leitura
+                                        Local revelado após aprovação do seu acesso
                                     {% endif %}
                                 </span>
                             </div>
@@ -141,6 +159,7 @@
                             </ul>
 
                             <div id="boxLeituraPendente" class="p-3 p-md-4 rounded-3 bg-light border {% if local_liberado %}d-none{% endif %}">
+                                {% if acesso_liberado %}
                                 <div class="form-check mb-3">
                                     <input class="form-check-input" type="checkbox" id="checkLeitura">
                                     <label class="form-check-label small fw-medium" for="checkLeitura">
@@ -150,6 +169,27 @@
                                 <button type="button" id="btnConfirmarLeitura" class="btn btn-gold w-100" disabled>
                                     <i class="bi bi-unlock me-2"></i>Confirmar Leitura e Liberar Localização
                                 </button>
+                                {% elif acesso_convidado.status == 'pendente' %}
+                                <div class="text-center py-2">
+                                    <i class="bi bi-hourglass-split fs-3 text-warning d-block mb-1"></i>
+                                    <div class="fw-semibold">Solicitação em análise pelos noivos</div>
+                                    <p class="small text-muted mb-2">
+                                        Assim que os noivos aprovarem seu acesso ({{ convidado.nome if convidado else '' }}), a localização completa, a lista de presentes, as fotos e o mural de recados serão liberados automaticamente para o seu número!
+                                    </p>
+                                    <a href="{{ url_for('confirmacao') }}" class="btn btn-sm btn-outline-gold">Ver Minha Solicitação</a>
+                                </div>
+                                {% else %}
+                                <div class="text-center py-2">
+                                    <i class="bi bi-shield-lock fs-3 text-gold d-block mb-1"></i>
+                                    <div class="fw-semibold">Localização e Abas Protegidas</div>
+                                    <p class="small text-muted mb-2">
+                                        Use seu <strong>Nome Completo</strong> e <strong>Telefone / WhatsApp</strong> no formulário abaixo como seu login de acesso. Assim que os noivos aprovarem sua confirmação, o endereço do evento e todas as abas do site serão liberados!
+                                    </p>
+                                    <a href="#formIdentificacao" class="btn btn-sm btn-gold">
+                                        <i class="bi bi-key me-1"></i>Identificar-se / Fazer Login Abaixo
+                                    </a>
+                                </div>
+                                {% endif %}
                             </div>
 
                             <div id="boxLocalLiberado" class="p-4 rounded-3 border border-success-subtle bg-success-subtle bg-opacity-10 {% if not local_liberado %}d-none{% endif %}">
@@ -211,12 +251,18 @@
                     <div class="col-lg-7 col-xl-6">
                         <div class="wedding-card p-4 p-md-5">
                             <div class="text-center mb-4">
-                                <span class="step-badge">Etapa 1 de 3</span>
-                                <h2 class="section-title mt-2 mb-2">Identifique-se para Confirmar</h2>
+                                <span class="step-badge">Login do Convidado &bull; Etapa 1</span>
+                                <h2 class="section-title mt-2 mb-2">Acesse seu Convite & Confirme Presença</h2>
                                 <p class="text-muted small mb-0">
-                                    Preencha seus dados abaixo para confirmar sua presença, informar acompanhantes e acessar nossa lista de presentes.
+                                    Informe seu <strong>Nome Completo</strong> e <strong>WhatsApp</strong>. Se sua confirmação já foi aprovada pelos noivos, seu acesso completo ao site (localização, fotos, presentes e recados) é liberado na hora!
                                 </p>
                             </div>
+
+                            {% if request.args.get('aviso') == 'login_necessario' %}
+                            <div class="alert alert-warning py-2 small" role="alert">
+                                <i class="bi bi-lock-fill me-1"></i>Identifique-se com seu nome e telefone abaixo. O acesso completo ao site é liberado após a aprovação dos noivos.
+                            </div>
+                            {% endif %}
 
                             {% if erro %}
                             <div class="alert alert-danger py-2 small" role="alert">

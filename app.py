@@ -783,6 +783,49 @@ def moeda_brl(valor):
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def obter_status_acesso_convidado():
+    """
+    Verifica em tempo real no banco se o convidado logado na sessão (por telefone)
+    já teve sua confirmação APROVADA pelos noivos (ou se o administrador está logado).
+    """
+    if session.get("admin_logado"):
+        return {"logado": True, "aprovado": True, "status": "aprovado", "conf": None}
+
+    conv = session.get("convidado")
+    if not isinstance(conv, dict) or not conv.get("telefone_digitos"):
+        return {"logado": False, "aprovado": False, "status": "nao_identificado", "conf": None}
+
+    with conexao() as conn:
+        conf = buscar_confirmacao_por_telefone(conn, conv["telefone_digitos"])
+    if not conf:
+        return {"logado": True, "aprovado": False, "status": "sem_pedido", "conf": None}
+
+    st = (conf["status_aprovacao"] or ("aprovado" if conf["validado"] else "pendente")).lower()
+    return {
+        "logado": True,
+        "aprovado": st == "aprovado",
+        "status": st,
+        "conf": dict(conf),
+    }
+
+
+def convidado_aprovado_required(f):
+    """Bloqueia abas internas do site até que o Nome + Telefone da pessoa seja aprovado pelos noivos."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        acesso = obter_status_acesso_convidado()
+        if not acesso["aprovado"]:
+            if request.path.startswith("/api/"):
+                return jsonify({"erro": "Acesso liberado somente após a aprovação do seu nome e telefone pelos noivos."}), 403
+            if acesso["logado"]:
+                return redirect(url_for("confirmacao", aviso="aguardando_aprovacao"))
+            return redirect(url_for("index", aviso="login_necessario"))
+        return f(*args, **kwargs)
+
+    return decorated
+
+
 @app.context_processor
 def inject_globals():
     carregar_config_casamento()
@@ -790,9 +833,15 @@ def inject_globals():
         css_ver = int(os.path.getmtime(os.path.join(BASE_DIR, "static", "css", "style.css")))
     except OSError:
         css_ver = 1
+    acesso = obter_status_acesso_convidado()
+    # A localização e as demais abas só ficam liberadas se o convidado estiver APROVADO pelos noivos
+    acesso_liberado = bool(acesso["aprovado"])
+    local_liberado = acesso_liberado and bool(session.get("local_liberado", True))
     return {
         "config_casamento": CONFIG_CASAMENTO,
-        "local_liberado": bool(session.get("local_liberado", False)),
+        "acesso_convidado": acesso,
+        "acesso_liberado": acesso_liberado,
+        "local_liberado": local_liberado,
         "fallback_gift_svg": FALLBACK_IMG_URL,
         "asset_v": css_ver,
     }
@@ -950,6 +999,18 @@ def montar_resumo_admin():
         if c["telefone_digitos"]:
             contagem_telefone[c["telefone_digitos"]] += 1
 
+    # Numeração sequencial por ordem de adição na lista (do primeiro adicionado #1 em diante)
+    num_titular_por_id = {}
+    num_acomp_por_id = {}
+    contador_seq = 0
+    for c_asc in sorted(confirmacoes, key=lambda x: x["id"]):
+        contador_seq += 1
+        num_titular_por_id[c_asc["id"]] = contador_seq
+        for a_asc in sorted(acomp_por_conf.get(c_asc["id"], []), key=lambda x: x["id"]):
+            contador_seq += 1
+            num_acomp_por_id[a_asc["id"]] = contador_seq
+            a_asc["numero_convidado"] = contador_seq
+
     pessoas = []
     confirmacoes_lista = []
     total_adultos = 0
@@ -980,9 +1041,11 @@ def montar_resumo_admin():
                 else:
                     total_adultos += 1
 
+        num_tit = num_titular_por_id.get(c["id"], 0)
         confirmacoes_lista.append(
             {
                 "id": c["id"],
+                "numero_convidado": num_tit,
                 "nome": c["nome"],
                 "telefone": c["telefone"],
                 "email": c["email"],
@@ -1002,6 +1065,7 @@ def montar_resumo_admin():
             {
                 "registro_id": c["id"],
                 "acompanhante_id": None,
+                "numero_convidado": num_tit,
                 "nome": c["nome"],
                 "tipo": "Titular",
                 "parentesco": "Titular",
@@ -1024,6 +1088,7 @@ def montar_resumo_admin():
                 {
                     "registro_id": c["id"],
                     "acompanhante_id": a["id"],
+                    "numero_convidado": num_acomp_por_id.get(a["id"], 0),
                     "nome": a["nome"],
                     "tipo": "Acompanhante",
                     "parentesco": a["parentesco"],
@@ -1141,6 +1206,12 @@ def raiz_redirect():
 
 @app.route("/api/confirmar-leitura", methods=["POST"])
 def api_confirmar_leitura():
+    acesso = obter_status_acesso_convidado()
+    if not acesso["aprovado"]:
+        return erro_json(
+            "A localização e o acesso completo ao site são liberados somente após você identificar seu nome e telefone abaixo e os noivos aprovarem sua presença.",
+            403,
+        )
     carregar_config_casamento()
     session["local_liberado"] = True
     return jsonify(
@@ -1170,8 +1241,15 @@ def iniciar_confirmacao():
     except ErroValidacao as e:
         return render_template("index.html", erro=str(e), convidado=bruto), 400
 
+    with conexao() as conn:
+        conf = buscar_confirmacao_por_telefone(conn, digitos)
+    st_aprov = (conf["status_aprovacao"] or ("aprovado" if conf["validado"] else "pendente")).lower() if conf else ""
+    ja_aprovado = st_aprov == "aprovado"
+
     session.permanent = True
     session["convidado"] = {"nome": nome, "telefone": telefone, "telefone_digitos": digitos, "email": email}
+    if ja_aprovado:
+        session["local_liberado"] = True
     return redirect(url_for("confirmacao"))
 
 
@@ -1202,6 +1280,25 @@ def confirmacao():
     return render_template("confirmacao.html", convidado=convidado, existente=existente)
 
 
+def validar_parentesco(parentesco_bruto, parentesco_outro="", prefixo_erro="Parentesco"):
+    """
+    Aceita os parentescos padrão ou 'Outro' com especificação livre (ex.: Primo, Tia, Amigo).
+    """
+    p = limpar_texto(parentesco_bruto or "Outro", 60)
+    outro = limpar_texto(parentesco_outro or "", 60)
+    if p == "Outro":
+        if outro:
+            if len(outro) < 2:
+                raise ErroValidacao(f"{prefixo_erro}: especifique o parentesco/vínculo (ex.: Primo, Tia, Amigo).")
+            return outro
+        return "Outro"
+    if p in PARENTESCOS:
+        return p
+    if len(p) >= 2:
+        return p
+    raise ErroValidacao(f"{prefixo_erro}: parentesco inválido.")
+
+
 def validar_acompanhantes(lista, nome_titular):
     if not isinstance(lista, list):
         raise ErroValidacao("Lista de acompanhantes inválida.")
@@ -1218,9 +1315,11 @@ def validar_acompanhantes(lista, nome_titular):
             raise ErroValidacao(f"O nome \"{nome}\" foi informado mais de uma vez.")
         vistos.add(nome.lower())
 
-        parentesco = acomp.get("parentesco") or "Outro"
-        if parentesco not in PARENTESCOS:
-            raise ErroValidacao(f"Acompanhante #{i}: parentesco inválido.")
+        parentesco = validar_parentesco(
+            acomp.get("parentesco"),
+            acomp.get("parentesco_outro"),
+            prefixo_erro=f"Acompanhante #{i}",
+        )
 
         faixa = acomp.get("faixa_etaria") or "Adulto"
         if faixa not in FAIXAS_ETARIAS:
@@ -1275,7 +1374,8 @@ def api_confirmar():
             [(conf_id, a["nome"], a["parentesco"], a["faixa_etaria"], a["idade"]) for a in acompanhantes],
         )
 
-    session["local_liberado"] = True
+    # Não libera localização ainda (fica pendente até aprovação dos noivos)
+    session["local_liberado"] = False
 
     titulo = "Atualizo minha solicitação de confirmação" if existente else "Solicito confirmação de presença"
     linhas = [
@@ -1311,6 +1411,7 @@ def api_confirmar():
 
 
 @app.route("/presentes")
+@convidado_aprovado_required
 def presentes():
     with conexao() as conn:
         rows = conn.execute(
@@ -1321,6 +1422,7 @@ def presentes():
 
 
 @app.route("/presentes/<int:presente_id>/loja")
+@convidado_aprovado_required
 def presente_loja(presente_id):
     """Redireciona o convidado para a página do produto na loja (link validado no servidor)."""
     with conexao() as conn:
@@ -1338,6 +1440,7 @@ def presente_loja(presente_id):
 
 
 @app.route("/api/presentes/<int:presente_id>/reservar", methods=["POST"])
+@convidado_aprovado_required
 def api_reservar_presente(presente_id):
     dados = request.get_json(silent=True) or {}
     nome = validar_nome(dados.get("nome"), "Seu nome", min_len=3)
@@ -1377,6 +1480,7 @@ def _nome_convidado_sessao():
 
 @app.route("/fotos")
 @app.route("/historia")
+@convidado_aprovado_required
 def fotos():
     with conexao() as conn:
         cfg = carregar_config_casamento(conn)
@@ -1396,6 +1500,7 @@ def fotos():
 
 
 @app.route("/api/fotos/casamento", methods=["POST"])
+@convidado_aprovado_required
 def api_postar_foto_casamento():
     with conexao() as conn:
         cfg = carregar_config_casamento(conn)
@@ -1455,6 +1560,7 @@ def api_postar_foto_casamento():
 # =========================================================
 @app.route("/recados")
 @app.route("/mural")
+@convidado_aprovado_required
 def recados():
     with conexao() as conn:
         lista_recados = [
@@ -1490,6 +1596,7 @@ def api_reconhecer_por_telefone():
 
 
 @app.route("/api/recados", methods=["POST"])
+@convidado_aprovado_required
 def api_criar_recado():
     dados = request.get_json(silent=True) or {}
     tel_bruto = (dados.get("telefone") or "").strip()
@@ -2209,9 +2316,7 @@ def api_admin_editar_acompanhante(conf_id, acomp_id):
         return erro_json("Dados do acompanhante inválidos.")
 
     nome = validar_nome(d.get("nome"), "Nome do acompanhante", exigir_sobrenome=False, min_len=2)
-    parentesco = d.get("parentesco") or "Outro"
-    if parentesco not in PARENTESCOS:
-        return erro_json("Parentesco inválido.")
+    parentesco = validar_parentesco(d.get("parentesco"), d.get("parentesco_outro"), prefixo_erro="Acompanhante")
     faixa = d.get("faixa_etaria") or "Adulto"
     if faixa not in FAIXAS_ETARIAS:
         return erro_json("Faixa etária inválida.")
