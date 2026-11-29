@@ -560,6 +560,7 @@ def init_db():
         _garantir_coluna(conn, "confirmacoes", "validado", "INTEGER NOT NULL DEFAULT 0")
         _garantir_coluna(conn, "confirmacoes", "status_aprovacao", "TEXT NOT NULL DEFAULT 'pendente'")
         _garantir_coluna(conn, "presentes", "cliques_loja", "INTEGER NOT NULL DEFAULT 0")
+        _garantir_coluna(conn, "recados", "telefone", "TEXT NOT NULL DEFAULT ''")
 
         conn.execute(
             "UPDATE confirmacoes SET status_aprovacao = 'aprovado' WHERE validado = 1 AND (status_aprovacao = '' OR status_aprovacao = 'pendente')"
@@ -799,7 +800,7 @@ def montar_resumo_admin():
         recados_rows = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, nome, mensagem, status, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM recados ORDER BY id DESC"
+                "SELECT id, nome, telefone, mensagem, status, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM recados ORDER BY id DESC"
             ).fetchall()
         ]
 
@@ -959,6 +960,11 @@ def montar_resumo_admin():
 # =========================================================
 # ROTAS PÚBLICAS (CONVITE, CONFIRMAÇÃO E PRESENTES)
 # =========================================================
+@app.route("/convite")
+def index():
+    return render_template("index.html", convidado=session.get("convidado"))
+
+
 @app.route("/")
 @app.route("/convite-casamento")
 @app.route("/convite-casamento/")
@@ -966,8 +972,8 @@ def montar_resumo_admin():
 @app.route("/save-the-date-2027/")
 @app.route("/save-the-date-2027/convite-casamento")
 @app.route("/save-the-date-2027/convite-casamento/")
-def index():
-    return render_template("index.html", convidado=session.get("convidado"))
+def raiz_redirect():
+    return redirect(url_for("index"))
 
 
 @app.route("/api/confirmar-leitura", methods=["POST"])
@@ -1006,6 +1012,7 @@ def iniciar_confirmacao():
     return redirect(url_for("confirmacao"))
 
 
+@app.route("/confirmação")
 @app.route("/confirmacao")
 def confirmacao():
     convidado = session.get("convidado")
@@ -1279,7 +1286,7 @@ def api_postar_foto_casamento():
 
 
 # =========================================================
-# MURAL DE RECADOS COM CARINHO
+# MURAL DE RECADOS COM CARINHO (SEM EXPOR LISTA DE CONVIDADOS)
 # =========================================================
 @app.route("/recados")
 @app.route("/mural")
@@ -1291,40 +1298,53 @@ def recados():
                 "SELECT id, nome, mensagem, strftime('%d/%m/%Y %H:%M', criado_em, 'localtime') AS criado_em FROM recados WHERE status = 'ativo' ORDER BY id DESC"
             ).fetchall()
         ]
-        # Lista de nomes já cadastrados no sistema (confirmações + padrinhos) para o convidado selecionar se quiser
-        nomes_conf = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM confirmacoes ORDER BY nome COLLATE NOCASE ASC").fetchall()]
-        nomes_acomp = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM acompanhantes ORDER BY nome COLLATE NOCASE ASC").fetchall()]
-        nomes_pad = [r["nome"] for r in conn.execute("SELECT DISTINCT nome FROM padrinhos ORDER BY nome COLLATE NOCASE ASC").fetchall()]
 
-    nomes_sistema = []
-    vistos = set()
-    for n in nomes_conf + nomes_pad + nomes_acomp:
-        chave = (n or "").strip().lower()
-        if chave and chave not in vistos and chave != "padrinho exemplo":
-            vistos.add(chave)
-            nomes_sistema.append(n.strip())
-
+    conv = session.get("convidado") if isinstance(session.get("convidado"), dict) else {}
     return render_template(
         "recados.html",
         recados=lista_recados,
-        nomes_sistema=nomes_sistema,
         nome_sugerido=_nome_convidado_sessao(),
+        telefone_sugerido=conv.get("telefone", ""),
     )
+
+
+@app.route("/api/recados/reconhecer", methods=["POST"])
+def api_reconhecer_por_telefone():
+    """Reconhece o nome do convidado somente se ele informar o próprio número de telefone/WhatsApp."""
+    dados = request.get_json(silent=True) or {}
+    try:
+        digitos, formatado = normalizar_telefone(dados.get("telefone"))
+    except ErroValidacao:
+        return jsonify({"ok": False, "encontrado": False})
+
+    with conexao() as conn:
+        conf = buscar_confirmacao_por_telefone(conn, digitos)
+    if conf:
+        return jsonify({"ok": True, "encontrado": True, "nome": conf["nome"], "telefone": formatado})
+    return jsonify({"ok": True, "encontrado": False, "telefone": formatado})
 
 
 @app.route("/api/recados", methods=["POST"])
 def api_criar_recado():
     dados = request.get_json(silent=True) or {}
-    nome_bruto = dados.get("nome") or _nome_convidado_sessao() or ""
-    nome = validar_nome(nome_bruto, "Seu nome", min_len=2)
+    tel_bruto = (dados.get("telefone") or "").strip()
+    digitos, tel_formatado = normalizar_telefone(tel_bruto)
+
+    nome_bruto = (dados.get("nome") or "").strip()
+    if not nome_bruto:
+        with conexao() as conn:
+            conf = buscar_confirmacao_por_telefone(conn, digitos)
+            if conf:
+                nome_bruto = conf["nome"]
+    nome = validar_nome(nome_bruto or _nome_convidado_sessao(), "Seu nome", min_len=2)
     mensagem = limpar_texto_longo(dados.get("mensagem"), 500)
     if len(mensagem) < 3:
         return erro_json("Escreva uma frase ou mensagem de carinho para os noivos (mínimo 3 caracteres).")
 
     with conexao() as conn:
         cur = conn.execute(
-            "INSERT INTO recados (nome, mensagem, status) VALUES (?, ?, 'ativo')",
-            (nome, mensagem),
+            "INSERT INTO recados (nome, telefone, mensagem, status) VALUES (?, ?, ?, 'ativo')",
+            (nome, tel_formatado, mensagem),
         )
         recado_id = cur.lastrowid
 

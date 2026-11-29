@@ -16,33 +16,36 @@
         </div>
 
         <div class="row g-4 justify-content-center">
-            <!-- Formulário de Novo Recado -->
+            <!-- Formulário de Novo Recado (Sem lista pública de convidados — reconhecimento privado por nome + telefone) -->
             <div class="col-lg-5">
                 <div class="wedding-card p-4">
-                    <h4 class="section-title fs-4 mb-3"><i class="bi bi-envelope-heart text-gold me-2"></i>Escrever um Recado</h4>
+                    <h4 class="section-title fs-4 mb-2"><i class="bi bi-envelope-heart text-gold me-2"></i>Escrever um Recado</h4>
+                    <p class="small text-muted mb-3">
+                        Informe seu telefone/WhatsApp e seu nome para enviar sua mensagem aos noivos (seu número de telefone não aparece publicamente no mural).
+                    </p>
 
                     <form id="formRecado" novalidate>
-                        {% if nomes_sistema %}
                         <div class="mb-3">
-                            <label for="selectNomeSistema" class="form-label small text-muted mb-1">
-                                Já confirmou presença ou é padrinho? Selecione seu nome na lista (ou digite abaixo):
-                            </label>
-                            <select id="selectNomeSistema" class="form-select form-select-sm wedding-input">
-                                <option value="">— Escolher meu nome da lista de convidados —</option>
-                                {% for n in nomes_sistema %}
-                                <option value="{{ n }}" {% if nome_sugerido and nome_sugerido.lower() == n.lower() %}selected{% endif %}>{{ n }}</option>
-                                {% endfor %}
-                            </select>
+                            <label for="telefoneRecado" class="form-label fw-medium">Seu Telefone / WhatsApp (com DDD) <span class="text-danger">*</span></label>
+                            <input
+                                type="tel"
+                                class="form-control wedding-input"
+                                id="telefoneRecado"
+                                placeholder="(45) 99999-9999"
+                                maxlength="15"
+                                value="{{ telefone_sugerido }}"
+                                required
+                            >
+                            <div class="form-text" id="statusReconhecimentoTel">Usado apenas para os noivos reconhecerem você.</div>
                         </div>
-                        {% endif %}
 
                         <div class="mb-3">
-                            <label for="nomeRecado" class="form-label fw-medium">Seu Nome <span class="text-danger">*</span></label>
+                            <label for="nomeRecado" class="form-label fw-medium">Seu Nome Completo <span class="text-danger">*</span></label>
                             <input
                                 type="text"
                                 class="form-control wedding-input"
                                 id="nomeRecado"
-                                placeholder="Digite seu nome ou selecione acima"
+                                placeholder="Digite seu nome"
                                 maxlength="100"
                                 value="{{ nome_sugerido }}"
                                 required
@@ -103,8 +106,9 @@
 {% block extra_js %}
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-    const selectNome = document.getElementById("selectNomeSistema");
+    const inputTel = document.getElementById("telefoneRecado");
     const inputNome = document.getElementById("nomeRecado");
+    const statusTel = document.getElementById("statusReconhecimentoTel");
     const textarea = document.getElementById("mensagemRecado");
     const contador = document.getElementById("contadorRecado");
     const form = document.getElementById("formRecado");
@@ -112,13 +116,45 @@ document.addEventListener("DOMContentLoaded", () => {
     const lista = document.getElementById("listaRecadosMural");
     const badgeTotal = document.getElementById("badgeTotalRecados");
 
-    if (selectNome) {
-        selectNome.addEventListener("change", () => {
-            if (selectNome.value) {
-                inputNome.value = selectNome.value;
-            }
-        });
+    function mascaraTelefone(v) {
+        const d = v.replace(/\D/g, "").slice(0, 11);
+        if (d.length <= 2) return d ? `(${d}` : "";
+        if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+        if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+        return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
     }
+
+    let timerReconhecer = null;
+    async function tentarReconhecerTelefone() {
+        const dig = inputTel.value.replace(/\D/g, "");
+        if (dig.length < 10) return;
+        try {
+            const resp = await fetch("/api/recados/reconhecer", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ telefone: inputTel.value }),
+            });
+            const data = await window.lerJsonSeguro(resp);
+            if (data && data.encontrado && data.nome) {
+                if (!inputNome.value.trim()) {
+                    inputNome.value = data.nome;
+                }
+                statusTel.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>Reconhecemos sua confirmação, <strong>${data.nome}</strong>!</span>`;
+            } else {
+                statusTel.textContent = "Usado apenas para os noivos reconhecerem você.";
+            }
+        } catch {
+            // silencioso
+        }
+    }
+
+    inputTel.addEventListener("input", () => {
+        inputTel.value = mascaraTelefone(inputTel.value);
+        clearTimeout(timerReconhecer);
+        if (inputTel.value.replace(/\D/g, "").length >= 10) {
+            timerReconhecer = setTimeout(tentarReconhecerTelefone, 350);
+        }
+    });
 
     textarea.addEventListener("input", () => {
         contador.textContent = textarea.value.length;
@@ -128,11 +164,18 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         erroEl.classList.add("d-none");
 
+        const telefone = inputTel.value.trim();
         const nome = inputNome.value.trim();
         const mensagem = textarea.value.trim();
 
+        if (telefone.replace(/\D/g, "").length < 10) {
+            erroEl.textContent = "Informe seu telefone/WhatsApp válido com DDD.";
+            erroEl.classList.remove("d-none");
+            inputTel.focus();
+            return;
+        }
         if (nome.length < 2) {
-            erroEl.textContent = "Informe seu nome (ou escolha na lista acima).";
+            erroEl.textContent = "Informe seu nome.";
             erroEl.classList.remove("d-none");
             inputNome.focus();
             return;
@@ -151,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const resp = await fetch("/api/recados", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ nome, mensagem }),
+                body: JSON.stringify({ nome, telefone, mensagem }),
             });
             const data = await window.lerJsonSeguro(resp);
             if (!resp.ok) throw new Error(data.erro || "Erro ao enviar recado.");

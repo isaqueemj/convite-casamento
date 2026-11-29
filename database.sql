@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS fotos (
 CREATE TABLE IF NOT EXISTS recados (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
+    telefone TEXT NOT NULL DEFAULT '',
     mensagem TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'ativo',         -- 'ativo' ou 'arquivado' (no ADM: só arquivar/restaurar/excluir, sem edição)
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP

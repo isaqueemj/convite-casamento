@@ -384,9 +384,16 @@ document.addEventListener("DOMContentLoaded", () => {
                            <i class="bi bi-arrow-counterclockwise me-1"></i>Voltar ao Mural
                        </button>`;
 
+                const telHtml = r.telefone
+                    ? `<div class="small text-muted"><i class="bi bi-whatsapp text-success me-1"></i>${escaparHtml(r.telefone)}</div>`
+                    : "";
+
                 return `
                     <tr>
-                        <td class="fw-medium text-nowrap">${escaparHtml(r.nome)}</td>
+                        <td class="text-nowrap">
+                            <div class="fw-medium">${escaparHtml(r.nome)}</div>
+                            ${telHtml}
+                        </td>
                         <td class="small fst-italic">"${escaparHtml(r.mensagem)}"</td>
                         <td class="small text-muted text-nowrap">${escaparHtml(r.criado_em || "")}</td>
                         <td>${badgeStatus}</td>
@@ -572,7 +579,16 @@ document.addEventListener("DOMContentLoaded", () => {
             const btnRemAcomp = event.target.closest(".btn-del-acomp-card");
             if (btnRemAcomp) {
                 const { confId, acompId, nome } = btnRemAcomp.dataset;
-                if (!confirm(`Remover "${nome}" desta solicitação? Somente os nomes que permanecerem serão incluídos na mensagem de confirmação.`)) return;
+                const okConfirm = await window.confirmarAcao(
+                    `Remover "${nome}" desta solicitação? Somente os nomes que permanecerem serão incluídos na mensagem de confirmação.`,
+                    {
+                        titulo: "Remover da Solicitação",
+                        textoConfirmar: "Sim, Remover",
+                        variante: "danger",
+                        icone: "bi-person-dash-fill text-danger",
+                    }
+                );
+                if (!okConfirm) return;
                 const { ok, data } = await api(`/api/admin/confirmacoes/${confId}/acompanhantes/${acompId}`, { method: "DELETE" });
                 ok
                     ? aplicarResumo(data, `"${nome}" foi removido da lista deste convidado.`)
@@ -583,7 +599,18 @@ document.addEventListener("DOMContentLoaded", () => {
             const btnAcao = event.target.closest(".btn-acao-solicitacao");
             if (btnAcao) {
                 const { confId, acao, abrirWa, nome } = btnAcao.dataset;
-                if (acao === "recusar" && !confirm(`Recusar o acesso à lista de convidados para "${nome}"?`)) return;
+                if (acao === "recusar") {
+                    const okRecusar = await window.confirmarAcao(
+                        `Recusar o acesso à lista de convidados para "${nome}"?`,
+                        {
+                            titulo: "Recusar Solicitação",
+                            textoConfirmar: "Sim, Recusar",
+                            variante: "danger",
+                            icone: "bi-x-circle-fill text-danger",
+                        }
+                    );
+                    if (!okRecusar) return;
+                }
 
                 btnAcao.disabled = true;
                 const { ok, data } = await apiJson(`/api/admin/confirmacoes/${confId}/validar`, "POST", { acao });
@@ -606,7 +633,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (acao === "aprovar" && abrirWa === "1" && data.whatsapp_retorno_url) {
                     window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
                 } else if (acao === "recusar" && data.whatsapp_retorno_url) {
-                    if (confirm("Deseja enviar uma mensagem no WhatsApp informando ao convidado que a lista está encerrada?")) {
+                    const enviarMsg = await window.confirmarAcao(
+                        "Deseja enviar uma mensagem no WhatsApp informando ao convidado que a lista está encerrada?",
+                        {
+                            titulo: "Avisar no WhatsApp",
+                            textoConfirmar: "Enviar Mensagem",
+                            textoCancelar: "Não Enviar",
+                            variante: "gold",
+                            icone: "bi-whatsapp text-success",
+                        }
+                    );
+                    if (enviarMsg) {
                         window.open(data.whatsapp_retorno_url, "_blank", "noopener,noreferrer");
                     }
                 }
@@ -628,7 +665,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnAcomp = event.target.closest(".btn-del-acomp");
         if (btnAcomp) {
             const { confId, acompId, nome } = btnAcomp.dataset;
-            if (!confirm(`Remover apenas o(a) acompanhante "${nome}"?`)) return;
+            const okConfirm = await window.confirmarAcao(`Remover apenas o(a) acompanhante "${nome}"?`, {
+                titulo: "Remover Acompanhante",
+                textoConfirmar: "Remover",
+                variante: "danger",
+                icone: "bi-person-dash-fill text-danger",
+            });
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/confirmacoes/${confId}/acompanhantes/${acompId}`, { method: "DELETE" });
             ok ? aplicarResumo(data, "Acompanhante removido.") : window.showToast(data.erro || "Erro ao remover acompanhante.", "danger");
             return;
@@ -637,7 +680,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnConf = event.target.closest(".btn-del-conf");
         if (btnConf) {
             const { confId, nome } = btnConf.dataset;
-            if (!confirm(`Excluir a confirmação inteira de "${nome}" (incluindo acompanhantes vinculados)?`)) return;
+            const okConfirm = await window.confirmarAcao(
+                `Excluir a confirmação inteira de "${nome}" (incluindo acompanhantes vinculados)?`,
+                {
+                    titulo: "Excluir Confirmação",
+                    textoConfirmar: "Sim, Excluir",
+                    variante: "danger",
+                    icone: "bi-trash-fill text-danger",
+                }
+            );
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/confirmacoes/${confId}`, { method: "DELETE" });
             ok ? aplicarResumo(data, "Confirmação excluída.") : window.showToast(data.erro || "Erro ao excluir confirmação.", "danger");
         }
@@ -858,7 +910,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnExcluir = event.target.closest(".btn-excluir-presente");
         if (btnExcluir) {
             const { id, nome } = btnExcluir.dataset;
-            if (!confirm(`Deseja excluir o presente "${nome}"?`)) return;
+            const okConfirm = await window.confirmarAcao(`Deseja excluir o presente "${nome}"?`, {
+                titulo: "Excluir Presente",
+                textoConfirmar: "Excluir",
+                variante: "danger",
+                icone: "bi-trash-fill text-danger",
+            });
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/presentes/${id}`, { method: "DELETE" });
             ok ? aplicarResumo(data, "Presente excluído.") : window.showToast(data.erro || "Erro ao excluir presente.", "danger");
             return;
@@ -866,7 +924,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const btnLiberar = event.target.closest(".btn-liberar-presente");
         if (btnLiberar) {
-            if (!confirm("Liberar este presente para ficar disponível novamente?")) return;
+            const okConfirm = await window.confirmarAcao("Liberar este presente para ficar disponível novamente?", {
+                titulo: "Liberar Reserva",
+                textoConfirmar: "Liberar Presente",
+                variante: "gold",
+                icone: "bi-arrow-counterclockwise text-gold",
+            });
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/presentes/${btnLiberar.dataset.id}/liberar`, { method: "POST" });
             ok ? aplicarResumo(data, "Reserva liberada! Presente disponível novamente.") : window.showToast(data.erro || "Erro ao liberar presente.", "danger");
         }
@@ -976,7 +1040,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnExcluir = event.target.closest(".btn-excluir-padrinho");
         if (btnExcluir) {
             const { id, nome } = btnExcluir.dataset;
-            if (!confirm(`Excluir o acesso de "${nome}"? Os recados dele no mural também serão removidos.`)) return;
+            const okConfirm = await window.confirmarAcao(
+                `Excluir o acesso de "${nome}"? Os recados dele no mural também serão removidos.`,
+                {
+                    titulo: "Excluir Padrinho / Madrinha",
+                    textoConfirmar: "Sim, Excluir",
+                    variante: "danger",
+                    icone: "bi-person-x-fill text-danger",
+                }
+            );
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/padrinhos/${id}`, { method: "DELETE" });
             ok ? aplicarResumo(data, "Padrinho excluído.") : window.showToast(data.erro || "Erro ao excluir padrinho.", "danger");
         }
@@ -1035,7 +1108,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 if (btnAddPresentesCasa) {
     btnAddPresentesCasa.addEventListener("click", async () => {
-        if (!confirm("Deseja adicionar os presentes de casa (base Havan) que ainda não estão cadastrados?")) {
+        const okConfirm = await window.confirmarAcao(
+            "Deseja adicionar os presentes de casa (base Havan) que ainda não estão cadastrados?",
+            {
+                titulo: "Adicionar Presentes de Casa",
+                textoConfirmar: "Adicionar Lista",
+                variante: "gold",
+                icone: "bi-house-heart-fill text-gold",
+            }
+        );
+        if (!okConfirm) {
             return;
         }
 
@@ -1059,15 +1141,10 @@ if (btnAddPresentesCasa) {
                 ? `${data.adicionados} presentes de casa adicionados com sucesso!`
                 : "Todos os presentes dessa lista já estavam cadastrados.";
 
-            if (typeof showToast === "function") {
-                showToast(msg);
-            } else {
-                alert(msg);
-            }
-
-            window.location.reload();
+            window.showToast(msg, "success");
+            await carregarDados(false);
         } catch (err) {
-            alert(err.message || "Erro ao conectar com o servidor.");
+            window.showToast(err.message || "Erro ao conectar com o servidor.", "danger");
         } finally {
             btnAddPresentesCasa.disabled = false;
             btnAddPresentesCasa.innerHTML = textoOriginal;
@@ -1278,7 +1355,13 @@ if (btnAddPresentesCasa) {
         gridAdminFotos.addEventListener("click", async (e) => {
             const btn = e.target.closest(".btn-excluir-foto");
             if (!btn) return;
-            if (!confirm("Deseja excluir esta foto da galeria?")) return;
+            const okConfirm = await window.confirmarAcao("Deseja excluir esta foto da galeria?", {
+                titulo: "Excluir Foto",
+                textoConfirmar: "Excluir",
+                variante: "danger",
+                icone: "bi-trash-fill text-danger",
+            });
+            if (!okConfirm) return;
             const { ok, data } = await api(`/api/admin/fotos/${btn.dataset.id}`, { method: "DELETE" });
             ok ? aplicarResumo(data, "Foto excluída.") : window.showToast(data.erro || "Erro ao excluir foto.", "danger");
         });
@@ -1299,7 +1382,16 @@ if (btnAddPresentesCasa) {
             }
             const btnDel = e.target.closest(".btn-excluir-recado");
             if (btnDel) {
-                if (!confirm(`Excluir permanentemente o recado de "${btnDel.dataset.nome}"?`)) return;
+                const okConfirm = await window.confirmarAcao(
+                    `Excluir permanentemente o recado de "${btnDel.dataset.nome}"?`,
+                    {
+                        titulo: "Excluir Recado",
+                        textoConfirmar: "Sim, Excluir",
+                        variante: "danger",
+                        icone: "bi-trash-fill text-danger",
+                    }
+                );
+                if (!okConfirm) return;
                 const { ok, data } = await api(`/api/admin/recados/${btnDel.dataset.id}`, { method: "DELETE" });
                 ok ? aplicarResumo(data, "Recado excluído.") : window.showToast(data.erro || "Erro ao excluir recado.", "danger");
             }

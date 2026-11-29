@@ -3,7 +3,7 @@
 {% block title %}Nossa História & Fotos | {{ config_casamento.noivos }}{% endblock %}
 
 {% block content %}
-<!-- Hero Nossa História com Mural diagonal estilo Netflix passando ao fundo e texto na frente -->
+<!-- Hero Nossa História com Fotos do Casal passando ao fundo e texto na frente -->
 <section class="story-hero-section netflix-hero-section position-relative overflow-hidden">
     <div class="netflix-bg-wall" aria-hidden="true">
         {% set lista_bg = fotos_casal if fotos_casal else fotos_casamento %}
@@ -55,131 +55,100 @@
     </div>
 </section>
 
-<!-- Catálogo de Fotos Estilo Netflix -->
-<section class="netflix-catalog-section py-5">
-    <div class="container-fluid px-3 px-md-5">
+<!-- Galeria de Fotos em Lista / Grade Uniforme (Várias por linha, sem cortar nem esticar) -->
+<section class="py-5">
+    <div class="container">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
             <div class="d-flex gap-2 flex-wrap">
-                <button type="button" class="btn btn-sm netflix-pill-btn active" data-filter="todos">
-                    <i class="bi bi-collection-play-fill me-1"></i>Catálogo Completo
+                <button type="button" class="btn btn-sm btn-gold tab-fotos-btn active" data-filter="todos">
+                    <i class="bi bi-grid-3x3-gap-fill me-1"></i>Todas as Fotos
                 </button>
-                <button type="button" class="btn btn-sm netflix-pill-btn" data-filter="casal">
+                <button type="button" class="btn btn-sm btn-outline-gold tab-fotos-btn" data-filter="casal">
                     <i class="bi bi-heart-fill me-1"></i>Fotos do Casal ({{ fotos_casal | length }})
                 </button>
-                <button type="button" class="btn btn-sm netflix-pill-btn" data-filter="casamento">
+                <button type="button" class="btn btn-sm btn-outline-gold tab-fotos-btn" data-filter="casamento">
                     <i class="bi bi-camera-fill me-1"></i>Dia do Casamento ({{ fotos_casamento | length }})
                 </button>
             </div>
 
             <div>
                 {% if fotos_casamento_liberadas %}
-                <button type="button" class="btn btn-sm netflix-upload-btn" data-bs-toggle="modal" data-bs-target="#modalEnviarFotoCasamento">
+                <button type="button" class="btn btn-sm btn-gold rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalEnviarFotoCasamento">
                     <i class="bi bi-cloud-arrow-up-fill me-1"></i>Postar Foto do Casamento
                 </button>
                 {% else %}
-                <span class="netflix-lock-pill">
-                    <i class="bi bi-lock-fill me-1"></i>Envio de fotos do casamento liberado no grande dia ({{ config_casamento.data_exibicao }})
+                <span class="badge bg-light text-muted border py-2 px-3 rounded-pill fw-normal">
+                    <i class="bi bi-lock-fill text-gold me-1"></i>Postagem do casamento liberada em {{ config_casamento.data_exibicao }}
                 </span>
                 {% endif %}
             </div>
         </div>
 
-        <!-- Fileira 1: Fotos do Casal (Carrossel Horizontal + Parede Estilo Netflix) -->
-        <div class="netflix-row-block mb-5" data-row-cat="casal">
-            <div class="d-flex justify-content-between align-items-end mb-2">
+        <!-- Bloco 1: Fotos do Casal -->
+        <div class="photo-section-block mb-5" data-row-cat="casal">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                 <div>
-                    <span class="netflix-row-kicker">TEMPORADA 1 &bull; NOSSA CAMINHADA</span>
-                    <h2 class="netflix-row-title mb-0">Álbum do Casal <span class="netflix-count-badge">{{ fotos_casal | length }}</span></h2>
+                    <span class="step-badge">Álbum dos Noivos</span>
+                    <h2 class="section-title fs-3 mt-1 mb-0">Fotos do Casal <span class="badge bg-light text-dark border fs-6 ms-1">{{ fotos_casal | length }}</span></h2>
                 </div>
-                {% if fotos_casal %}
-                <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-sm netflix-nav-arrow" data-scroll-target="#railFotosCasal" data-dir="-1" aria-label="Anterior">
-                        <i class="bi bi-chevron-left"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm netflix-nav-arrow" data-scroll-target="#railFotosCasal" data-dir="1" aria-label="Próximo">
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-                </div>
-                {% endif %}
             </div>
 
             {% if fotos_casal %}
-            <div class="netflix-rail" id="railFotosCasal">
+            <div class="photo-row-grid">
                 {% for f in fotos_casal %}
-                <div class="netflix-card photo-gallery-card" role="button" tabindex="0"
-                     data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or 'Momento do Casal' }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
-                    <span class="netflix-card-badge">N</span>
-                    <span class="netflix-ep-number">EP. {{ loop.index }}</span>
-                    <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casal' }}" class="netflix-card-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
-                    <div class="netflix-card-overlay">
-                        <div class="netflix-card-play"><i class="bi bi-arrows-fullscreen"></i></div>
-                        <div class="netflix-card-title">{{ f.legenda or config_casamento.noivos }}</div>
-                        <div class="netflix-card-meta">
-                            <span class="text-success fw-bold">100% Match</span> &bull; <span>{{ f.autor }}</span>
-                        </div>
+                <div class="photo-list-item photo-gallery-card" role="button" tabindex="0"
+                     data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or config_casamento.noivos }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
+                    <div class="photo-list-frame">
+                        <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casal' }}" class="photo-list-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                        <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
+                    </div>
+                    <div class="photo-list-caption">
+                        <div class="fw-semibold text-dark text-truncate">{{ f.legenda or config_casamento.noivos }}</div>
+                        <small class="text-muted"><i class="bi bi-heart-fill text-gold me-1"></i>Foto #{{ loop.index }}</small>
                     </div>
                 </div>
                 {% endfor %}
             </div>
             {% else %}
-            <div class="netflix-empty-box p-4 text-center">
-                <i class="bi bi-film fs-1 d-block mb-2 text-gold"></i>
-                <p class="mb-0 text-white-50">Em breve os noivos adicionarão os episódios do álbum do casal aqui.</p>
+            <div class="wedding-card p-4 text-center text-muted">
+                <i class="bi bi-images fs-2 text-gold d-block mb-2"></i>
+                Em breve os noivos adicionarão fotos do casal nesta lista.
             </div>
             {% endif %}
         </div>
 
-        <!-- Fileira 2: Fotos do Dia do Casamento -->
-        <div class="netflix-row-block mb-4" data-row-cat="casamento">
-            <div class="d-flex justify-content-between align-items-end mb-2">
+        <!-- Bloco 2: Fotos do Dia do Casamento -->
+        <div class="photo-section-block mb-3" data-row-cat="casamento">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                 <div>
-                    <span class="netflix-row-kicker">EPISÓDIO ESPECIAL &bull; {{ config_casamento.data_exibicao | upper }}</span>
-                    <h2 class="netflix-row-title mb-0">Registros do Dia do Casamento <span class="netflix-count-badge">{{ fotos_casamento | length }}</span></h2>
+                    <span class="step-badge">Grande Dia &bull; {{ config_casamento.data_exibicao }}</span>
+                    <h2 class="section-title fs-3 mt-1 mb-0">Fotos do Dia do Casamento <span class="badge bg-light text-dark border fs-6 ms-1">{{ fotos_casamento | length }}</span></h2>
                 </div>
-                {% if fotos_casamento %}
-                <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-sm netflix-nav-arrow" data-scroll-target="#railFotosCasamento" data-dir="-1" aria-label="Anterior">
-                        <i class="bi bi-chevron-left"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm netflix-nav-arrow" data-scroll-target="#railFotosCasamento" data-dir="1" aria-label="Próximo">
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-                </div>
-                {% endif %}
             </div>
 
             {% if fotos_casamento %}
-            <div class="netflix-rail" id="railFotosCasamento">
+            <div class="photo-row-grid">
                 {% for f in fotos_casamento %}
-                <div class="netflix-card photo-gallery-card" role="button" tabindex="0"
+                <div class="photo-list-item photo-gallery-card" role="button" tabindex="0"
                      data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or 'Dia do Casamento' }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
-                    <span class="netflix-card-badge">N</span>
-                    <span class="netflix-ep-number">#{{ loop.index }}</span>
-                    <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casamento' }}" class="netflix-card-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
-                    <div class="netflix-card-overlay">
-                        <div class="netflix-card-play"><i class="bi bi-arrows-fullscreen"></i></div>
-                        <div class="netflix-card-title">{{ f.legenda or 'Grande Dia' }}</div>
-                        <div class="netflix-card-meta">
-                            <span class="text-warning fw-semibold"><i class="bi bi-camera-fill me-1"></i>{{ f.autor }}</span>
-                        </div>
+                    <div class="photo-list-frame">
+                        <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casamento' }}" class="photo-list-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                        <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
+                    </div>
+                    <div class="photo-list-caption">
+                        <div class="fw-semibold text-dark text-truncate">{{ f.legenda or 'Grande Dia' }}</div>
+                        <small class="text-muted"><i class="bi bi-camera text-gold me-1"></i>{{ f.autor }}</small>
                     </div>
                 </div>
                 {% endfor %}
             </div>
             {% else %}
-            <div class="netflix-empty-box p-4 text-center" id="emptyFotosCasamento">
-                <i class="bi bi-camera-reels fs-1 d-block mb-2 text-gold"></i>
-                <p class="mb-2 text-white-50">
-                    {% if fotos_casamento_liberadas %}
-                        Ainda não há fotos publicadas. Seja o primeiro convidado a compartilhar um registro do casamento!
-                    {% else %}
-                        Os registros do dia do casamento aparecerão neste catálogo assim que a celebração começar.
-                    {% endif %}
-                </p>
+            <div class="wedding-card p-4 text-center text-muted" id="emptyFotosCasamento">
+                <i class="bi bi-camera fs-2 text-gold d-block mb-2"></i>
                 {% if fotos_casamento_liberadas %}
-                <button type="button" class="btn btn-sm netflix-upload-btn mt-1" data-bs-toggle="modal" data-bs-target="#modalEnviarFotoCasamento">
-                    <i class="bi bi-cloud-arrow-up-fill me-1"></i>Enviar Primeira Foto
-                </button>
+                    Ainda não há fotos publicadas. Seja o primeiro convidado a compartilhar um registro do casamento!
+                {% else %}
+                    Os registros do dia do casamento aparecerão aqui assim que a celebração começar.
                 {% endif %}
             </div>
             {% endif %}
@@ -190,15 +159,15 @@
 <!-- Modal Lightbox da Galeria -->
 <div class="modal fade" id="modalLightboxGaleria" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-dark text-white">
-            <div class="position-relative bg-black">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="position-relative bg-dark p-2">
                 <img id="galeriaLightboxImg" src="{{ fallback_gift_svg }}" alt="" class="w-100 lightbox-photo">
                 <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3 bg-dark bg-opacity-75 p-2 rounded-circle" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body p-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <div class="fw-semibold fs-5" id="galeriaLightboxLegenda"></div>
-                    <small class="text-white-50" id="galeriaLightboxAutor"></small>
+                    <small class="text-muted" id="galeriaLightboxAutor"></small>
                 </div>
             </div>
         </div>
@@ -226,7 +195,7 @@
                         <div class="form-text">PNG, JPG, WEBP ou GIF.</div>
                     </div>
                     <div class="mb-3">
-                        <label for="legendaFotoCasamento" class="form-label fw-medium">Legenda / Título do Episódio <span class="text-muted fw-normal">(opcional)</span></label>
+                        <label for="legendaFotoCasamento" class="form-label fw-medium">Legenda <span class="text-muted fw-normal">(opcional)</span></label>
                         <input type="text" class="form-control wedding-input" id="legendaFotoCasamento" maxlength="200" placeholder="Ex: Entrada dos noivos!">
                     </div>
                     <div id="erroFotoCasamento" class="alert alert-danger d-none py-2 small"></div>
@@ -244,13 +213,16 @@
 {% block extra_js %}
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-    // Filtro entre fileiras do catálogo Netflix
-    const botoes = document.querySelectorAll(".netflix-pill-btn");
-    const blocos = document.querySelectorAll(".netflix-row-block");
+    const botoes = document.querySelectorAll(".tab-fotos-btn");
+    const blocos = document.querySelectorAll(".photo-section-block");
     botoes.forEach((btn) => {
         btn.addEventListener("click", () => {
-            botoes.forEach((b) => b.classList.remove("active"));
-            btn.classList.add("active");
+            botoes.forEach((b) => {
+                b.classList.remove("active", "btn-gold");
+                b.classList.add("btn-outline-gold");
+            });
+            btn.classList.add("active", "btn-gold");
+            btn.classList.remove("btn-outline-gold");
             const filtro = btn.dataset.filter;
             blocos.forEach((b) => {
                 b.classList.toggle("d-none", filtro !== "todos" && b.dataset.rowCat !== filtro);
@@ -258,17 +230,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Setas de rolagem horizontal das fileiras Netflix
-    document.querySelectorAll(".netflix-nav-arrow").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const rail = document.querySelector(btn.dataset.scrollTarget);
-            if (!rail) return;
-            const dir = Number(btn.dataset.dir) || 1;
-            rail.scrollBy({ left: dir * 320, behavior: "smooth" });
-        });
-    });
-
-    // Lightbox para ampliar qualquer poster/foto
     const modalEl = document.getElementById("modalLightboxGaleria");
     const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
     document.querySelectorAll(".photo-gallery-card").forEach((card) => {
@@ -288,7 +249,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Envio de foto do dia do casamento
     const formFoto = document.getElementById("formFotoCasamento");
     if (formFoto) {
         formFoto.addEventListener("submit", async (e) => {
