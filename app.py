@@ -654,10 +654,15 @@ def moeda_brl(valor):
 @app.context_processor
 def inject_globals():
     carregar_config_casamento()
+    try:
+        css_ver = int(os.path.getmtime(os.path.join(BASE_DIR, "static", "css", "style.css")))
+    except OSError:
+        css_ver = 1
     return {
         "config_casamento": CONFIG_CASAMENTO,
         "local_liberado": bool(session.get("local_liberado", False)),
         "fallback_gift_svg": FALLBACK_IMG_URL,
+        "asset_v": css_ver,
     }
 
 

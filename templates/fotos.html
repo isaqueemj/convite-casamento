@@ -3,46 +3,20 @@
 {% block title %}Nossa História & Fotos | {{ config_casamento.noivos }}{% endblock %}
 
 {% block content %}
-<!-- Hero Nossa História com Fotos do Casal passando ao fundo e texto na frente -->
-<section class="story-hero-section netflix-hero-section position-relative overflow-hidden">
-    <div class="netflix-bg-wall" aria-hidden="true">
-        {% set lista_bg = fotos_casal if fotos_casal else fotos_casamento %}
-        {% for row_idx in range(3) %}
-        <div class="netflix-bg-row {% if row_idx % 2 == 1 %}reverse{% endif %}">
-            <div class="netflix-bg-track">
-                {% if lista_bg %}
-                    {% for ciclo in range(8) %}
-                        {% for f in lista_bg %}
-                        <div class="netflix-bg-tile">
-                            <img src="{{ f.imagem_src }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                        </div>
-                        {% endfor %}
-                    {% endfor %}
-                {% else %}
-                    {% for ciclo in range(12) %}
-                    <div class="netflix-bg-tile netflix-bg-tile-placeholder">
-                        <span>{{ config_casamento.noivos }}</span>
-                    </div>
-                    {% endfor %}
-                {% endif %}
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-    <div class="netflix-hero-vignette"></div>
-
-    <div class="container position-relative py-5" style="z-index: 3;">
+<!-- Hero Nossa História -->
+<section class="story-clean-hero py-5">
+    <div class="container">
         <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <div class="story-foreground-card netflix-story-card text-center p-4 p-md-5">
-                    <span class="netflix-series-badge mb-2">
-                        <span class="netflix-n-mark">N</span> HISTÓRIA ORIGINAL &bull; {{ config_casamento.noivos | upper }}
+            <div class="col-lg-9">
+                <div class="story-clean-card text-center p-4 p-md-5">
+                    <span class="step-badge mb-2">
+                        <i class="bi bi-heart-fill me-1"></i>{{ config_casamento.noivos }}
                     </span>
-                    <h1 class="section-title display-5 mb-2 text-white">{{ config_casamento.historia_titulo or 'Nossa História' }}</h1>
+                    <h1 class="section-title display-5 mb-2">{{ config_casamento.historia_titulo or 'Nossa História' }}</h1>
                     {% if config_casamento.historia_subtitulo %}
-                    <p class="netflix-subtitle fw-medium mb-3">{{ config_casamento.historia_subtitulo }}</p>
+                    <p class="text-gold fw-medium mb-4">{{ config_casamento.historia_subtitulo }}</p>
                     {% endif %}
-                    <div class="story-text-content netflix-story-text text-start mx-auto">
+                    <div class="story-clean-text text-start mx-auto">
                         {% for paragrafo in (config_casamento.historia_texto or '').split('\n') %}
                             {% if paragrafo.strip() %}
                             <p class="mb-3">{{ paragrafo.strip() }}</p>
@@ -55,7 +29,7 @@
     </div>
 </section>
 
-<!-- Galeria de Fotos em Lista / Grade Uniforme (Várias por linha, sem cortar nem esticar) -->
+<!-- Galeria de Fotos em Linha (Várias por linha, com tamanho controlado e sem cortar nem esticar) -->
 <section class="py-5">
     <div class="container">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
@@ -94,17 +68,21 @@
             </div>
 
             {% if fotos_casal %}
-            <div class="photo-row-grid">
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3 photo-row-grid">
                 {% for f in fotos_casal %}
-                <div class="photo-list-item photo-gallery-card" role="button" tabindex="0"
-                     data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or config_casamento.noivos }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
-                    <div class="photo-list-frame">
-                        <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casal' }}" class="photo-list-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
-                        <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
-                    </div>
-                    <div class="photo-list-caption">
-                        <div class="fw-semibold text-dark text-truncate">{{ f.legenda or config_casamento.noivos }}</div>
-                        <small class="text-muted"><i class="bi bi-heart-fill text-gold me-1"></i>Foto #{{ loop.index }}</small>
+                <div class="col">
+                    <div class="photo-list-item photo-gallery-card h-100" role="button" tabindex="0"
+                         data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or config_casamento.noivos }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
+                        <div class="photo-list-frame" style="height: 195px; padding: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: linear-gradient(180deg, #ffffff 0%, #f6f1e8 100%);">
+                            <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casal' }}" class="photo-list-img"
+                                 style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px;"
+                                 loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                            <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
+                        </div>
+                        <div class="photo-list-caption">
+                            <div class="fw-semibold text-dark text-truncate small">{{ f.legenda or config_casamento.noivos }}</div>
+                            <small class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-heart-fill text-gold me-1"></i>Foto #{{ loop.index }}</small>
+                        </div>
                     </div>
                 </div>
                 {% endfor %}
@@ -127,17 +105,21 @@
             </div>
 
             {% if fotos_casamento %}
-            <div class="photo-row-grid">
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3 photo-row-grid">
                 {% for f in fotos_casamento %}
-                <div class="photo-list-item photo-gallery-card" role="button" tabindex="0"
-                     data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or 'Dia do Casamento' }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
-                    <div class="photo-list-frame">
-                        <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casamento' }}" class="photo-list-img" loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
-                        <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
-                    </div>
-                    <div class="photo-list-caption">
-                        <div class="fw-semibold text-dark text-truncate">{{ f.legenda or 'Grande Dia' }}</div>
-                        <small class="text-muted"><i class="bi bi-camera text-gold me-1"></i>{{ f.autor }}</small>
+                <div class="col">
+                    <div class="photo-list-item photo-gallery-card h-100" role="button" tabindex="0"
+                         data-src="{{ f.imagem_src }}" data-legenda="{{ f.legenda or 'Dia do Casamento' }}" data-autor="{{ f.autor }}" data-data="{{ f.criado_em }}">
+                        <div class="photo-list-frame" style="height: 195px; padding: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: linear-gradient(180deg, #ffffff 0%, #f6f1e8 100%);">
+                            <img src="{{ f.imagem_src }}" alt="{{ f.legenda or 'Foto do casamento' }}" class="photo-list-img"
+                                 style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px;"
+                                 loading="lazy" decoding="async" data-fallback="gift" referrerpolicy="no-referrer">
+                            <span class="photo-zoom-badge" title="Clique para ampliar"><i class="bi bi-arrows-fullscreen"></i></span>
+                        </div>
+                        <div class="photo-list-caption">
+                            <div class="fw-semibold text-dark text-truncate small">{{ f.legenda or 'Grande Dia' }}</div>
+                            <small class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-camera text-gold me-1"></i>{{ f.autor }}</small>
+                        </div>
                     </div>
                 </div>
                 {% endfor %}
